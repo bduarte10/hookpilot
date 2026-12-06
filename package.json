@@ -1,0 +1,17 @@
+{
+  "name": "hookpilot",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace @hookpilot/web run dev",
+    "dev:api": "cd apps/api && uv run uvicorn hookpilot.main:app --reload --port 8000",
+    "contract:export": "cd apps/api && uv run python scripts/export_openapi.py",
+    "contract:generate": "npm --workspace @hookpilot/api-client run generate",
+    "contract:sync": "npm run contract:export && npm run contract:generate",
+    "contract:check": "./scripts/check-contract.sh",
+    "verify": "./scripts/verify.sh"
+  }
+}

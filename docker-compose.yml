@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hookpilot-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: hookpilot
+      POSTGRES_PASSWORD: hookpilot
+      POSTGRES_DB: hookpilot
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hookpilot -d hookpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - hookpilot_pgdata:/var/lib/postgresql/data
+
+volumes:
+  hookpilot_pgdata:

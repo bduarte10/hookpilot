@@ -1,0 +1,25 @@
+{
+  "safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/safety_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "contract-drift-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/contract_drift_stop.py",
+        "timeout": 15
+      }
+    ]
+  }
+}
