@@ -25,7 +25,7 @@ echo "=== [3/8] API Tests (pytest) ==="
 echo "=== [4/8] OpenAPI & TypeScript Contract Check ==="
 "${ROOT_DIR}/scripts/check-contract.sh"
 
-echo "=== [5/8] Antigravity Hooks & Workflow Syntax Self-Test ==="
+echo "=== [5/8] Agent Hooks (Antigravity + Claude Code) & Workflow Syntax Self-Test ==="
 python3 - <<'PY' "${ROOT_DIR}"
 import ast
 import json
@@ -38,15 +38,16 @@ hooks_dir = root / ".agents" / "plugins" / "hookpilot" / "hooks"
 safety = hooks_dir / "safety_guard.py"
 drift_stop = hooks_dir / "contract_drift_stop.py"
 
-def run_hook(script: Path, payload: dict) -> dict:
+def run_hook(script: Path, payload: dict, *args: str) -> dict:
     proc = subprocess.run(
-        [sys.executable, str(script)],
+        [sys.executable, str(script), *args],
         input=json.dumps(payload),
         text=True,
         capture_output=True,
         check=True,
     )
-    return json.loads(proc.stdout.strip())
+    out = proc.stdout.strip()
+    return json.loads(out) if out else {}
 
 deny_res = run_hook(safety, {"toolCall": {"name": "run_command", "args": {"CommandLine": "git push --force origin main"}}})
 assert deny_res.get("decision") == "deny", f"Expected deny, got {deny_res}"
@@ -60,6 +61,19 @@ assert cont_res == {}, f"Expected empty dict when continuationActive=True, got {
 clean_res = run_hook(drift_stop, {"continuationActive": False, "terminationReason": "NO_TOOL_CALL", "cwd": str(root)})
 assert clean_res == {}, f"Expected empty dict when contract is clean, got {clean_res}"
 
+cc = "--claude-code"
+cc_deny = run_hook(safety, {"tool_name": "Bash", "tool_input": {"command": "git reset --hard HEAD~1"}}, cc)
+assert cc_deny.get("hookSpecificOutput", {}).get("permissionDecision") == "deny", f"Expected Claude Code deny, got {cc_deny}"
+
+cc_allow = run_hook(safety, {"tool_name": "Bash", "tool_input": {"command": "npm test"}}, cc)
+assert cc_allow == {}, f"Claude Code allow must stay silent to keep permission prompts, got {cc_allow}"
+
+cc_stop_active = run_hook(drift_stop, {"stop_hook_active": True, "cwd": str(root)}, cc)
+assert cc_stop_active == {}, f"Expected no output when stop_hook_active=True, got {cc_stop_active}"
+
+cc_stop_clean = run_hook(drift_stop, {"stop_hook_active": False, "cwd": str(root)}, cc)
+assert cc_stop_clean == {}, f"Expected no output when contract is clean, got {cc_stop_clean}"
+
 workflow_path = root / "workflows" / "review_pr.py"
 assert workflow_path.exists(), "Missing workflows/review_pr.py"
 compile(
@@ -69,7 +83,7 @@ compile(
     flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT,
 )
 
-print("All hook self-tests and workflow syntax checks passed.")
+print("All hook self-tests (Antigravity + Claude Code) and workflow syntax checks passed.")
 PY
 
 echo "=== [6/8] @hookpilot/mcp-server Typecheck, Build & Stdio Smoke Test ==="

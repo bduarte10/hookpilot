@@ -33,17 +33,46 @@ def evaluate_command(command: str) -> dict[str, str]:
     return {"decision": "allow"}
 
 
+def emit_claude_code(command: str) -> None:
+    """Claude Code PreToolUse output: only speak on deny.
+
+    An explicit "allow" would skip the user's permission prompt, so allowed
+    commands produce no output and fall through to normal permissions.
+    """
+    result = evaluate_command(command)
+    if result["decision"] == "deny":
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "deny",
+                        "permissionDecisionReason": result["reason"],
+                    }
+                }
+            )
+        )
+
+
 def main() -> int:
     """Read PreToolUse payload from stdin and emit decision JSON."""
+    claude_code = "--claude-code" in sys.argv[1:]
     raw = sys.stdin.read().strip()
     if not raw:
-        print(json.dumps({"decision": "allow"}))
+        if not claude_code:
+            print(json.dumps({"decision": "allow"}))
         return 0
 
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError:
-        print(json.dumps({"decision": "allow"}))
+        if not claude_code:
+            print(json.dumps({"decision": "allow"}))
+        return 0
+
+    if claude_code:
+        tool_input = payload.get("tool_input") or {}
+        emit_claude_code(str(tool_input.get("command") or ""))
         return 0
 
     tool_call = payload.get("toolCall") or {}
