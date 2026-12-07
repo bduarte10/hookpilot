@@ -67,6 +67,14 @@ def main() -> int:
         print("{}")
         return 0
 
+    if "--claude-code" in sys.argv[1:]:
+        if payload.get("stop_hook_active") is True:
+            return 0
+        drift = check_contract_drift(resolve_repo_root(payload))
+        if drift:
+            print(json.dumps({"decision": "block", "reason": drift["reason"]}))
+        return 0
+
     if payload.get("continuationActive") is True:
         print("{}")
         return 0

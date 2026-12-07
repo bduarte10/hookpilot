@@ -41,7 +41,7 @@ ANGLES = [
         "focus": (
             "Verify adherence to docs/adrs/0001-stack-and-openapi-contract.md, "
             "docs/adrs/0002-agentic-harness-architecture.md, and "
-            ".agents/plugins/hookpilot/rules/AGENTS.md. Confirm apps/web never "
+            "AGENTS.md. Confirm apps/web never "
             "hand-writes backend DTOs and layer boundaries are respected."
         ),
     },

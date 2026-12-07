@@ -1,5 +1,7 @@
 # HookPilot
 
+[![CI](https://github.com/bduarte10/hookpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/bduarte10/hookpilot/actions/workflows/ci.yml)
+
 **Customer Integration & Webhook Control Plane — Built 100% Agentically with a Production Engineering Harness in Google Antigravity.**
 
 HookPilot solves a classic **Product Engineering & Forward Deployed Engineering (FDE)** problem: keeping customer webhook integrations reliable, observable, secure, and recoverable when third-party payloads mutate silently or downstream services fail.
@@ -128,11 +130,13 @@ HookPilot was developed without manual code editing by treating the repository i
 
 | Harness Primitive | Location | Purpose |
 | :--- | :--- | :--- |
-| **Always-On Rules** | [`.agents/plugins/hookpilot/rules/AGENTS.md`](.agents/plugins/hookpilot/rules/AGENTS.md) | Enforces layer boundaries, spec-first delivery, HMAC/idempotency invariants, and mandatory verification before completion. |
+| **Always-On Rules** | [`AGENTS.md`](AGENTS.md) | Single source of rules for every agent: layer boundaries, spec-first delivery, HMAC/idempotency invariants, mandatory verification. Imported by `CLAUDE.md` and symlinked into the Antigravity plugin. |
+| **Task Flow** | [`CONTRIBUTING.md`](CONTRIBUTING.md), [`.github/ISSUE_TEMPLATE/agent-task.yml`](.github/ISSUE_TEMPLATE/agent-task.yml) | Issue → spec PR when required → implementation PR → CI → human merge. |
+| **CI** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs `./scripts/verify.sh` on every push to `main` and every pull request. |
 | **Progressive Skills** | [`.agents/plugins/hookpilot/skills/`](.agents/plugins/hookpilot/skills) | On-demand runbooks: `fde-spec`, `api-contract`, and `browser-qa`. |
 | **Subagent Charters** | [`.agents/plugins/hookpilot/agents/`](.agents/plugins/hookpilot/agents) | Scoped roles for `api-engineer`, `ui-engineer`, and `qa-verifier`. |
-| **PreToolUse Hook** | [`.agents/plugins/hookpilot/hooks/safety_guard.py`](.agents/plugins/hookpilot/hooks/safety_guard.py) | Hard-denies destructive commands (`rm -rf /`, `git push --force`, `git reset --hard`, `DROP DATABASE/TABLE`). |
-| **Stop Hook** | [`.agents/plugins/hookpilot/hooks/contract_drift_stop.py`](.agents/plugins/hookpilot/hooks/contract_drift_stop.py) | Blocks an agent turn from finishing if FastAPI OpenAPI drifted from `packages/api-client/openapi.json`. |
+| **PreToolUse Hook** | [`.agents/plugins/hookpilot/hooks/safety_guard.py`](.agents/plugins/hookpilot/hooks/safety_guard.py) (Antigravity + Claude Code via [`.claude/settings.json`](.claude/settings.json)) | Hard-denies destructive commands (`rm -rf /`, `git push --force`, `git reset --hard`, `DROP DATABASE/TABLE`). |
+| **Stop Hook** | [`.agents/plugins/hookpilot/hooks/contract_drift_stop.py`](.agents/plugins/hookpilot/hooks/contract_drift_stop.py) (Antigravity + Claude Code) | Blocks an agent turn from finishing if FastAPI OpenAPI drifted from `packages/api-client/openapi.json`. |
 | **Antigravity MCP App** | [`packages/mcp-server/`](packages/mcp-server) | Single-file HTML (`ui://hookpilot/control-plane.html`) opening in Antigravity's side pane or sidebar to inspect contracts, harness inventory, and live telemetry. |
 | **Multi-Agent Workflow** | [`workflows/review_pr.py`](workflows/review_pr.py) | Runs 4 specialist review agents in parallel via `run_workflow` and synthesizes a merge verdict. |
 | **Evolution Post-Mortems** | [`docs/HARNESS_EVOLUTION.md`](docs/HARNESS_EVOLUTION.md) | Documents real bugs caught during execution — including an outbound HMAC byte-canonicalization bug caught live by `workflows/review_pr.py` (Entry `#004`). |

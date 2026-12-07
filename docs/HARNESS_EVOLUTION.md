@@ -69,5 +69,21 @@ This log documents real agent/environment failure modes encountered while buildi
   - Refactored `@hookpilot/mcp-server` to consume `createApiClient` and generated types from `@hookpilot/api-client`, plus `zod` runtime validation in the MCP App client.
 - **Verification:** Re-ran `./scripts/verify.sh` (all 8 gates passing, 20/20 pytest including outbound wire HMAC + header redaction regression tests, zero-drift OpenAPI/TS across both `apps/web` and `packages/mcp-server`).
 
+---
 
+## Entry #005 — The Harness Only Existed for One Agent
+
+- **Date:** 2026-12-07
+- **Phase:** Post-Fase 3 (code review, issues #1–#9)
+- **Trigger / Observation:**
+  1. A code review session ran in Claude Code. None of the rules, hooks or runbooks loaded: they lived only in `.agents/plugins/hookpilot/`, a layout read by Antigravity alone. The agent could have run `git reset --hard` or ended a turn with OpenAPI drift and nothing would have stopped it.
+  2. The `verify.sh` gate ran only on the author's machine. No check ran on GitHub, so the repository showed no evidence that the gates pass.
+  3. There was no written way to hand work to an agent: no issue form, no PR template, no rule for when a spec comes first.
+- **Root Cause:** The harness was designed around one tool's plugin format instead of the repository. Only `verify.sh` was tool-agnostic, and nothing ran it outside a local shell.
+- **Harness Upgrade Applied:**
+  - CI runs `./scripts/verify.sh` on every push to `main` and every PR (#10).
+  - `AGENTS.md` moved to the repository root as the single source of rules; the Antigravity plugin path is a symlink to it and `CLAUDE.md` imports it.
+  - `safety_guard.py` and `contract_drift_stop.py` accept the Claude Code hook payload (`--claude-code`), wired in `.claude/settings.json`. In that mode the safety guard emits nothing for allowed commands, because an explicit `allow` would bypass the user's permission prompt.
+  - Task flow documented in `CONTRIBUTING.md`, with an *Agent task* issue form and a PR template (#11).
+- **Verification:** `verify.sh` gate 5 now self-tests both hook payload formats; a headless Claude Code session started in the repository root blocked `git push --force` through the hook and ran `git status` normally. Project hooks load from the directory where the session starts, so a session opened in a parent folder does not get them.
 
