@@ -12,6 +12,8 @@
     "contract:generate": "npm --workspace @hookpilot/api-client run generate",
     "contract:sync": "npm run contract:export && npm run contract:generate",
     "contract:check": "./scripts/check-contract.sh",
+    "mcp:build": "npm --workspace @hookpilot/mcp-server run build",
+    "mcp:smoke": "npm --workspace @hookpilot/mcp-server run test:smoke",
     "verify": "./scripts/verify.sh"
   }
 }

@@ -1,11 +1,11 @@
 {
   "name": "hookpilot",
   "displayName": "HookPilot Agentic Harness",
-  "version": "0.1.0",
-  "description": "Engineering harness, contract guards, specs, and browser QA workflows for HookPilot (Webhook Control Plane).",
+  "version": "0.3.0",
+  "description": "Engineering harness, contract guards, MCP App side-pane, and browser QA workflows for HookPilot (Webhook Control Plane).",
   "suggestedPrompts": [
-    "Author the FDE spec for the next HookPilot phase in docs/specs/ before writing code",
-    "Sync the FastAPI OpenAPI contract to TypeScript and run ./scripts/verify.sh",
-    "Run closed-loop Browser + Chrome DevTools QA on the local HookPilot Control Plane"
+    "Open the HookPilot MCP App dashboard to inspect contract health and live telemetry",
+    "Run the multi-agent PR review workflow (workflows/review_pr.py) on current changes",
+    "Sync the FastAPI OpenAPI contract to TypeScript and run ./scripts/verify.sh"
   ]
 }

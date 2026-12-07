@@ -36,3 +36,19 @@ This log documents real agent/environment failure modes encountered while buildi
   - Added `apps/api/scripts/init_db.py` + portable SQLAlchemy column types (`Uuid`, `JSON().with_variant(JSONB(), "postgresql")`) so the live FastAPI + Next.js stack boots cleanly against SQLite for closed-loop Browser Subagent QA inside the sandbox, while production and Alembic migrations target PostgreSQL 16.
 - **Verification:** `./scripts/verify.sh` (19/19 pytest, mypy strict across 38 files, zero-drift OpenAPI/TS, `next build`) + full live Browser Subagent E2E QA (0 console errors, 0 failed network requests).
 
+---
+
+## Entry #003 — Single-File MCP App CSP Packaging & Automated Stdio Protocol Verification
+
+- **Date:** 2026-12-06
+- **Phase:** Fase 3 (MCP App, Workflows & Portfolio Layer)
+- **Trigger / Observation:**
+  1. Antigravity renders MCP Apps inside isolated iframes with a strict `default-src 'none'` CSP — any external script or stylesheet fails silently with a blank frame.
+  2. MCP servers often silently break tool `_meta`, `ui://` resource MIME types (`text/html;profile=mcp-app`), or `structuredContent` schemas when refactored unless verified over the real stdio transport.
+- **Root Cause:** Shipping unbundled web assets or testing MCP tools only via unit imports instead of the actual JSON-RPC stdio wire protocol.
+- **Harness Upgrade Applied:**
+  - Bundled the `@modelcontextprotocol/ext-apps` UI client into a single self-contained HTML artifact (`packages/mcp-server/dist/control-plane.html`) via `esbuild`, using host CSS theme tokens with safe fallbacks and zero external asset loads.
+  - Added an automated MCP stdio smoke test (`packages/mcp-server/scripts/smoke-test.mjs`) using `@modelcontextprotocol/sdk`'s `Client` + `StdioClientTransport` that exercises `listTools`, `listResources`, `readResource` (asserting MIME `text/html;profile=mcp-app`), and `callTool("open_hookpilot_dashboard")`, wired directly into `./scripts/verify.sh`.
+- **Verification:** `./scripts/verify.sh` runs all 8 gates (API lint/types/tests, OpenAPI zero-drift check, hook self-tests, MCP server build + typecheck + stdio smoke test, API client typecheck, and Next.js production build) end-to-end.
+
+

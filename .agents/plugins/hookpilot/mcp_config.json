@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hookpilot_control_plane": {
+      "command": "bash",
+      "args": ["${PLUGIN_ROOT}/bin/hookpilot-mcp"]
+    }
+  }
+}

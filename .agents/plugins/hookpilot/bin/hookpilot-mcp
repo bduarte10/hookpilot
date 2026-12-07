@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
+SERVER_JS="${REPO_ROOT}/packages/mcp-server/dist/server.js"
+
+if [[ ! -f "${SERVER_JS}" ]]; then
+  echo "HookPilot MCP server bundle missing at ${SERVER_JS}. Run 'npm --workspace @hookpilot/mcp-server run build'." >&2
+  exit 1
+fi
+
+export HOOKPILOT_REPO_ROOT="${REPO_ROOT}"
+exec node "${SERVER_JS}"

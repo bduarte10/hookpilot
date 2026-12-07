@@ -4,29 +4,30 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
 
-echo "=== [1/7] API Lint (ruff) ==="
+echo "=== [1/8] API Lint (ruff) ==="
 (
   cd "${ROOT_DIR}/apps/api"
   uv run ruff check src tests scripts
 )
 
-echo "=== [2/7] API Typecheck (mypy --strict) ==="
+echo "=== [2/8] API Typecheck (mypy --strict) ==="
 (
   cd "${ROOT_DIR}/apps/api"
   uv run mypy src
 )
 
-echo "=== [3/7] API Tests (pytest) ==="
+echo "=== [3/8] API Tests (pytest) ==="
 (
   cd "${ROOT_DIR}/apps/api"
   uv run pytest
 )
 
-echo "=== [4/7] OpenAPI & TypeScript Contract Check ==="
+echo "=== [4/8] OpenAPI & TypeScript Contract Check ==="
 "${ROOT_DIR}/scripts/check-contract.sh"
 
-echo "=== [5/7] Antigravity Hook Scripts Self-Test ==="
+echo "=== [5/8] Antigravity Hooks & Workflow Syntax Self-Test ==="
 python3 - <<'PY' "${ROOT_DIR}"
+import ast
 import json
 import subprocess
 import sys
@@ -59,14 +60,28 @@ assert cont_res == {}, f"Expected empty dict when continuationActive=True, got {
 clean_res = run_hook(drift_stop, {"continuationActive": False, "terminationReason": "NO_TOOL_CALL", "cwd": str(root)})
 assert clean_res == {}, f"Expected empty dict when contract is clean, got {clean_res}"
 
-print("All hook self-tests passed.")
+workflow_path = root / "workflows" / "review_pr.py"
+assert workflow_path.exists(), "Missing workflows/review_pr.py"
+compile(
+    workflow_path.read_text(encoding="utf-8"),
+    str(workflow_path),
+    "exec",
+    flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT,
+)
+
+print("All hook self-tests and workflow syntax checks passed.")
 PY
 
-echo "=== [6/7] @hookpilot/api-client Typecheck ==="
+echo "=== [6/8] @hookpilot/mcp-server Typecheck, Build & Stdio Smoke Test ==="
+npm --workspace @hookpilot/mcp-server run typecheck
+npm --workspace @hookpilot/mcp-server run build
+npm --workspace @hookpilot/mcp-server run test:smoke
+
+echo "=== [7/8] @hookpilot/api-client Typecheck ==="
 npm --workspace @hookpilot/api-client run typecheck
 
-echo "=== [7/7] @hookpilot/web Typecheck & Production Build ==="
+echo "=== [8/8] @hookpilot/web Typecheck & Production Build ==="
 npm --workspace @hookpilot/web run typecheck
 npm --workspace @hookpilot/web run build
 
-echo "=== ALL HOOKPILOT VERIFICATION GATES PASSED ==="
+echo "=== ALL 8 HOOKPILOT VERIFICATION GATES PASSED ==="
