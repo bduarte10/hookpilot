@@ -4,6 +4,214 @@
  */
 
 export interface paths {
+    "/api/v1/deliveries/process": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Delivery Processing
+         * @description Process due pending/retrying deliveries immediately and return batch counts.
+         */
+        post: operations["processDeliveries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dlq": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Dead Letter Events
+         * @description List events currently in the Dead Letter Queue (status=dead_letter).
+         */
+        get: operations["listDeadLetterEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dlq/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay Dlq Batch
+         * @description Replay a batch of dead-letter events back to pending.
+         */
+        post: operations["replayDeadLetterBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dlq/{event_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay Single Dlq Event
+         * @description Replay a single dead-letter event back to pending.
+         */
+        post: operations["replayDeadLetterEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Endpoints
+         * @description List all registered webhook endpoints with masked secret previews.
+         */
+        get: operations["listEndpoints"];
+        put?: never;
+        /**
+         * Create Endpoint
+         * @description Register a new customer webhook endpoint and issue a signing secret once.
+         */
+        post: operations["createEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/endpoints/{endpoint_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Endpoint
+         * @description Retrieve a single webhook endpoint by ID.
+         */
+        get: operations["getEndpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Endpoint
+         * @description Update endpoint URL, active status, retry limit, or circuit-breaker thresholds.
+         */
+        patch: operations["updateEndpoint"];
+        trace?: never;
+    };
+    "/api/v1/endpoints/{endpoint_id}/reset-circuit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Endpoint Circuit
+         * @description Manually close an open or half-open circuit breaker for an endpoint.
+         */
+        post: operations["resetEndpointCircuit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/endpoints/{endpoint_id}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Endpoint Secret
+         * @description Rotate an endpoint signing secret with an optional grace period for the old secret.
+         */
+        post: operations["rotateEndpointSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description List ingested webhook events with optional endpoint and status filters.
+         */
+        get: operations["listEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Event
+         * @description Retrieve a single webhook event along with its ordered delivery attempt history.
+         */
+        get: operations["getEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -24,10 +232,321 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingest/{endpoint_slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest Webhook
+         * @description Verify HMAC signature + anti-replay window and persist webhook idempotently.
+         */
+        post: operations["ingestWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/simulator/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Simulation
+         * @description Run chaotic webhook scenarios through real HMAC verification and idempotent ingestion.
+         */
+        post: operations["runChaosSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * DeliveryAttemptRead
+         * @description Immutable audit record of one delivery attempt.
+         */
+        DeliveryAttemptRead: {
+            /** Attempt Number */
+            attempt_number: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Http Status */
+            http_status: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "succeeded" | "failed" | "circuit_open" | "timeout";
+            /** Response Excerpt */
+            response_excerpt: string | null;
+        };
+        /**
+         * DeliveryProcessRequest
+         * @description Request parameters to trigger a bounded delivery worker batch.
+         */
+        DeliveryProcessRequest: {
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+        };
+        /**
+         * DeliveryProcessResponse
+         * @description Summary counts from processing due webhook deliveries.
+         */
+        DeliveryProcessResponse: {
+            /** Dead Lettered */
+            dead_lettered: number;
+            /** Delivered */
+            delivered: number;
+            /** Processed */
+            processed: number;
+            /** Retrying */
+            retrying: number;
+            /** Skipped Circuit Open */
+            skipped_circuit_open: number;
+        };
+        /**
+         * DlqBatchReplayRequest
+         * @description Filter and options for batch DLQ replay.
+         */
+        DlqBatchReplayRequest: {
+            /** Endpoint Id */
+            endpoint_id?: string | null;
+            /** Event Ids */
+            event_ids?: string[] | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /**
+             * Reset Circuit
+             * @default false
+             */
+            reset_circuit: boolean;
+        };
+        /**
+         * DlqReplayRequest
+         * @description Options when replaying a single dead-letter event.
+         */
+        DlqReplayRequest: {
+            /**
+             * Reset Circuit
+             * @default false
+             */
+            reset_circuit: boolean;
+        };
+        /**
+         * DlqReplayResponse
+         * @description Count and IDs of dead-letter events queued back to pending.
+         */
+        DlqReplayResponse: {
+            /** Event Ids */
+            event_ids: string[];
+            /** Replayed Count */
+            replayed_count: number;
+        };
+        /**
+         * EndpointCreate
+         * @description Request payload to register a new webhook endpoint.
+         */
+        EndpointCreate: {
+            /**
+             * Circuit Failure Threshold
+             * @default 5
+             */
+            circuit_failure_threshold: number;
+            /**
+             * Circuit Recovery Seconds
+             * @default 60
+             */
+            circuit_recovery_seconds: number;
+            /**
+             * Max Retries
+             * @default 5
+             */
+            max_retries: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Target Url */
+            target_url: string;
+        };
+        /**
+         * EndpointCreatedResponse
+         * @description Returned once upon endpoint creation, including the raw signing secret.
+         */
+        EndpointCreatedResponse: {
+            /** Circuit Failure Threshold */
+            circuit_failure_threshold: number;
+            /** Circuit Opened At */
+            circuit_opened_at: string | null;
+            /** Circuit Recovery Seconds */
+            circuit_recovery_seconds: number;
+            /**
+             * Circuit State
+             * @enum {string}
+             */
+            circuit_state: "closed" | "open" | "half_open";
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Has Previous Secret */
+            has_previous_secret: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Max Retries */
+            max_retries: number;
+            /** Name */
+            name: string;
+            /** Previous Secret Expires At */
+            previous_secret_expires_at: string | null;
+            /** Secret Preview */
+            secret_preview: string;
+            /** Signing Secret */
+            signing_secret: string;
+            /** Slug */
+            slug: string;
+            /** Target Url */
+            target_url: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * EndpointListResponse
+         * @description Paginated/wrapped list of registered endpoints.
+         */
+        EndpointListResponse: {
+            /** Items */
+            items: components["schemas"]["EndpointRead"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * EndpointRead
+         * @description Public endpoint representation with masked secret preview only.
+         */
+        EndpointRead: {
+            /** Circuit Failure Threshold */
+            circuit_failure_threshold: number;
+            /** Circuit Opened At */
+            circuit_opened_at: string | null;
+            /** Circuit Recovery Seconds */
+            circuit_recovery_seconds: number;
+            /**
+             * Circuit State
+             * @enum {string}
+             */
+            circuit_state: "closed" | "open" | "half_open";
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Has Previous Secret */
+            has_previous_secret: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Max Retries */
+            max_retries: number;
+            /** Name */
+            name: string;
+            /** Previous Secret Expires At */
+            previous_secret_expires_at: string | null;
+            /** Secret Preview */
+            secret_preview: string;
+            /** Slug */
+            slug: string;
+            /** Target Url */
+            target_url: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * EndpointUpdate
+         * @description Partial update payload for an existing endpoint.
+         */
+        EndpointUpdate: {
+            /** Circuit Failure Threshold */
+            circuit_failure_threshold?: number | null;
+            /** Circuit Recovery Seconds */
+            circuit_recovery_seconds?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Max Retries */
+            max_retries?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Target Url */
+            target_url?: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /**
          * HealthResponse
          * @description Structured health check payload returned by GET /api/v1/health.
@@ -67,6 +586,255 @@ export interface components {
              */
             version: string;
         };
+        /**
+         * IngestResponse
+         * @description Response returned after HMAC-verified, idempotent webhook ingestion.
+         */
+        IngestResponse: {
+            /** Deduplicated */
+            deduplicated: boolean;
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "delivering" | "delivered" | "retrying" | "dead_letter";
+        };
+        /**
+         * SecretRotateRequest
+         * @description Request payload for zero-downtime secret rotation.
+         */
+        SecretRotateRequest: {
+            /**
+             * Grace Period Seconds
+             * @default 3600
+             */
+            grace_period_seconds: number;
+        };
+        /**
+         * SecretRotateResponse
+         * @description New signing secret and previous-secret expiry timestamp.
+         */
+        SecretRotateResponse: {
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /** Previous Secret Expires At */
+            previous_secret_expires_at: string | null;
+            /** Secret Preview */
+            secret_preview: string;
+            /** Signing Secret */
+            signing_secret: string;
+        };
+        /**
+         * SimulationRequest
+         * @description Request to run a set of chaotic webhook scenarios against an endpoint.
+         */
+        SimulationRequest: {
+            /** Endpoint Id */
+            endpoint_id?: string | null;
+            /**
+             * Process Immediately
+             * @default true
+             */
+            process_immediately: boolean;
+            /** Scenarios */
+            scenarios?: ("valid" | "duplicate" | "bad_signature" | "stale_timestamp" | "schema_mutated")[];
+        };
+        /**
+         * SimulationResponse
+         * @description Aggregate report of a chaos simulation run.
+         */
+        SimulationResponse: {
+            delivery_summary: components["schemas"]["DeliveryProcessResponse"] | null;
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /** Endpoint Slug */
+            endpoint_slug: string;
+            /** Outcomes */
+            outcomes: components["schemas"]["SimulationScenarioOutcome"][];
+        };
+        /**
+         * SimulationScenarioOutcome
+         * @description Outcome of a single chaotic simulation scenario.
+         */
+        SimulationScenarioOutcome: {
+            /** Accepted */
+            accepted: boolean;
+            /** Deduplicated */
+            deduplicated: boolean;
+            /** Detail */
+            detail: string;
+            /** Event Id */
+            event_id: string | null;
+            /** Http Status */
+            http_status: number;
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "valid" | "duplicate" | "bad_signature" | "stale_timestamp" | "schema_mutated";
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /**
+         * WebhookEventDetail
+         * @description Detailed webhook event including ordered delivery attempt history.
+         */
+        WebhookEventDetail: {
+            /** Attempt Count */
+            attempt_count: number;
+            /** Attempts */
+            attempts: components["schemas"]["DeliveryAttemptRead"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dead Lettered At */
+            dead_lettered_at: string | null;
+            /** Delivered At */
+            delivered_at: string | null;
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /** Event Type */
+            event_type: string;
+            /** Headers */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Status Code */
+            last_status_code: number | null;
+            /** Next Attempt At */
+            next_attempt_at: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Signature Valid */
+            signature_valid: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "delivering" | "delivered" | "retrying" | "dead_letter";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * WebhookEventListResponse
+         * @description Filtered list of webhook events.
+         */
+        WebhookEventListResponse: {
+            /** Items */
+            items: components["schemas"]["WebhookEventRead"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * WebhookEventRead
+         * @description Summary representation of an ingested webhook event.
+         */
+        WebhookEventRead: {
+            /** Attempt Count */
+            attempt_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dead Lettered At */
+            dead_lettered_at: string | null;
+            /** Delivered At */
+            delivered_at: string | null;
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /** Event Type */
+            event_type: string;
+            /** Headers */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Status Code */
+            last_status_code: number | null;
+            /** Next Attempt At */
+            next_attempt_at: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Signature Valid */
+            signature_valid: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "delivering" | "delivered" | "retrying" | "dead_letter";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -76,6 +844,390 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    processDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryProcessRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryProcessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listDeadLetterEvents: {
+        parameters: {
+            query?: {
+                endpoint_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEventListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replayDeadLetterBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DlqBatchReplayRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DlqReplayResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replayDeadLetterEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DlqReplayRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DlqReplayResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listEndpoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointListResponse"];
+                };
+            };
+        };
+    };
+    createEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointCreatedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resetEndpointCircuit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotateEndpointSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecretRotateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretRotateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listEvents: {
+        parameters: {
+            query?: {
+                endpoint_id?: string | null;
+                status?: ("pending" | "delivering" | "delivered" | "retrying" | "dead_letter") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEventListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEventDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -92,6 +1244,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    ingestWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runChaosSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SimulationRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

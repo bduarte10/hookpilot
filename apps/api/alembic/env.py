@@ -8,6 +8,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import hookpilot.models  # noqa: F401
 from hookpilot.config import get_settings
 from hookpilot.db import Base
 

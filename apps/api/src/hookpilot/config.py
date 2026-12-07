@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = "postgresql+asyncpg://hookpilot:hookpilot@localhost:5432/hookpilot"
     cors_origins: list[str] = ["http://localhost:3000"]
+    enable_background_worker: bool = True
+    worker_poll_interval_seconds: float = 2.0
+    hmac_tolerance_seconds: int = 300
+    delivery_timeout_seconds: float = 5.0
 
 
 @lru_cache(maxsize=1)
