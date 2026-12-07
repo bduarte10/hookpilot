@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hookpilot.models.webhook import Endpoint, WebhookEvent
 from hookpilot.services.backoff import compute_retry_delay_seconds
-from hookpilot.services.delivery import process_due_deliveries
-from hookpilot.services.hmac_auth import compute_signature
+from hookpilot.services.delivery import DeliveryResult, process_due_deliveries
+from hookpilot.services.hmac_auth import compute_signature, verify_signature
 
 
 def test_exponential_backoff_is_bounded_with_jitter() -> None:
@@ -241,3 +241,66 @@ async def test_batch_dlq_replay_by_endpoint(
 
     proc_resp = await async_client.post("/api/v1/deliveries/process", json={"limit": 10})
     assert proc_resp.json()["delivered"] == 2
+
+
+async def test_outbound_delivery_signs_exact_wire_bytes(
+    async_client: httpx.AsyncClient,
+    db_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Outbound delivery must transmit the exact canonical bytes signed by X-HookPilot-Signature."""
+    ep_resp = await async_client.post(
+        "/api/v1/endpoints",
+        json={"name": "Wire Sig", "slug": "wire-sig", "target_url": "https://example.invalid/hook"},
+    )
+    ep = ep_resp.json()
+    secret = str(ep["signing_secret"])
+
+    # Ingest payload with intentionally unsorted keys
+    ts = int(datetime.now(UTC).timestamp())
+    inbound_body = b'{"z_field":1,"a_field":"hello","type":"order.created"}'
+    inbound_sig = compute_signature(secret, ts, inbound_body)
+    ingest_resp = await async_client.post(
+        "/api/v1/ingest/wire-sig",
+        content=inbound_body,
+        headers={
+            "Content-Type": "application/json",
+            "X-HookPilot-Timestamp": str(ts),
+            "X-HookPilot-Signature": inbound_sig,
+            "X-Idempotency-Key": "wire-sig-1",
+        },
+    )
+    assert ingest_resp.status_code == 202
+
+    captured: list[tuple[bytes, dict[str, str]]] = []
+
+    class CaptureTransport:
+        async def send(
+            self,
+            *,
+            url: str,
+            raw_body: bytes,
+            headers: dict[str, str],
+            timeout_seconds: float,
+        ) -> DeliveryResult:
+            captured.append((raw_body, headers))
+            return DeliveryResult(
+                succeeded=True, outcome="succeeded", http_status=200, latency_ms=2.0
+            )
+
+    async with db_session_factory() as session:
+        summary = await process_due_deliveries(
+            session,
+            transport=CaptureTransport(),
+            now=datetime.now(UTC) + timedelta(seconds=1),
+        )
+    assert summary.delivered == 1
+    assert len(captured) == 1
+
+    wire_body, wire_headers = captured[0]
+    verification = verify_signature(
+        raw_body=wire_body,
+        signature_header=wire_headers.get("X-HookPilot-Signature"),
+        timestamp_header=wire_headers.get("X-HookPilot-Timestamp"),
+        active_secret=secret,
+    )
+    assert verification.valid is True

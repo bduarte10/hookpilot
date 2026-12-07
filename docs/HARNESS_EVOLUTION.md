@@ -51,4 +51,23 @@ This log documents real agent/environment failure modes encountered while buildi
   - Added an automated MCP stdio smoke test (`packages/mcp-server/scripts/smoke-test.mjs`) using `@modelcontextprotocol/sdk`'s `Client` + `StdioClientTransport` that exercises `listTools`, `listResources`, `readResource` (asserting MIME `text/html;profile=mcp-app`), and `callTool("open_hookpilot_dashboard")`, wired directly into `./scripts/verify.sh`.
 - **Verification:** `./scripts/verify.sh` runs all 8 gates (API lint/types/tests, OpenAPI zero-drift check, hook self-tests, MCP server build + typecheck + stdio smoke test, API client typecheck, and Next.js production build) end-to-end.
 
+---
+
+## Entry #004 — Multi-Agent Review Workflow Catches Outbound HMAC Canonicalization Bug & MCP DTO Duplication
+
+- **Date:** 2026-12-06
+- **Phase:** Fase 3 (Live `workflows/review_pr.py` Verification)
+- **Trigger / Observation:**
+  Running our 4-angle parallel review workflow (`workflows/review_pr.py`) immediately returned `[BLOCK]` on Security & `[WARN]` on Architecture/Contracts with three high-signal real findings:
+  1. **Outbound HMAC Wire Mismatch (`services/delivery.py`):** `_build_outbound_headers` signed canonical sorted JSON bytes (`json.dumps(..., sort_keys=True)`), while `httpx` transmitted unsorted `json=payload` bytes — which would break HMAC verification on real downstream HTTP receivers.
+  2. **Header Length & Redaction (`routes/ingest.py`):** Oversized `X-Idempotency-Key` / `event_type` headers could trigger PostgreSQL `DataError` instead of HTTP `400`, and sensitive inbound auth headers (`Authorization`, `Cookie`, `X-Api-Key`) were persisted unredacted.
+  3. **DTO Duplication (`packages/mcp-server`):** The MCP Server initially hand-wrote backend response types instead of importing `@hookpilot/api-client`, weakening compile-time drift detection.
+- **Root Cause:** Outbound delivery separated JSON serialization from HTTP transmission, and the new MCP workspace skipped `@hookpilot/api-client` reuse.
+- **Harness Upgrade Applied:**
+  - Refactored `DeliveryTransport.send()` to transmit the exact canonical `raw_body: bytes` signed by `_build_outbound_request()`, and added regression test `test_outbound_delivery_signs_exact_wire_bytes`.
+  - Added header length validation (`400` on `>255`/`>120`) and automatic `[REDACTED]` masking of sensitive inbound headers with regression tests in `test_hmac_and_ingest.py`.
+  - Refactored `@hookpilot/mcp-server` to consume `createApiClient` and generated types from `@hookpilot/api-client`, plus `zod` runtime validation in the MCP App client.
+- **Verification:** Re-ran `./scripts/verify.sh` (all 8 gates passing, 20/20 pytest including outbound wire HMAC + header redaction regression tests, zero-drift OpenAPI/TS across both `apps/web` and `packages/mcp-server`).
+
+
 

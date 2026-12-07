@@ -9,7 +9,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Literal, Protocol
+from typing import Literal, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -58,11 +58,11 @@ class DeliveryTransport(Protocol):
         self,
         *,
         url: str,
-        payload: dict[str, Any],
+        raw_body: bytes,
         headers: dict[str, str],
         timeout_seconds: float,
     ) -> DeliveryResult:
-        """Send an outbound webhook payload to target URL."""
+        """Send an outbound webhook raw JSON payload to target URL."""
         ...
 
 
@@ -73,7 +73,7 @@ class HttpDeliveryTransport:
         self,
         *,
         url: str,
-        payload: dict[str, Any],
+        raw_body: bytes,
         headers: dict[str, str],
         timeout_seconds: float,
     ) -> DeliveryResult:
@@ -82,7 +82,7 @@ class HttpDeliveryTransport:
             return await self._send_simulated(url)
         return await self._send_http(
             url=url,
-            payload=payload,
+            raw_body=raw_body,
             headers=headers,
             timeout_seconds=timeout_seconds,
         )
@@ -167,14 +167,14 @@ class HttpDeliveryTransport:
         self,
         *,
         url: str,
-        payload: dict[str, Any],
+        raw_body: bytes,
         headers: dict[str, str],
         timeout_seconds: float,
     ) -> DeliveryResult:
         started = time.perf_counter()
         try:
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                response = await client.post(url, json=payload, headers=headers)
+                response = await client.post(url, content=raw_body, headers=headers)
             elapsed_ms = (time.perf_counter() - started) * 1000.0
             excerpt = response.text[:500] if response.text else None
             if 200 <= response.status_code < 300:
@@ -213,21 +213,22 @@ class HttpDeliveryTransport:
             )
 
 
-def _build_outbound_headers(
+def _build_outbound_request(
     event: WebhookEvent,
     endpoint: Endpoint,
     now: datetime,
-) -> dict[str, str]:
+) -> tuple[bytes, dict[str, str]]:
     timestamp = int(now.timestamp())
     body_bytes = json.dumps(event.payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     signature = compute_signature(endpoint.signing_secret, timestamp, body_bytes)
-    return {
+    headers = {
         "Content-Type": "application/json",
         "X-HookPilot-Delivery-Id": str(event.id),
         "X-HookPilot-Event-Type": event.event_type,
         "X-HookPilot-Timestamp": str(timestamp),
         "X-HookPilot-Signature": signature,
     }
+    return body_bytes, headers
 
 
 async def process_due_deliveries(
@@ -307,10 +308,10 @@ async def process_due_deliveries(
             continue
 
         endpoint.circuit_state = next_circuit_state
-        outbound_headers = _build_outbound_headers(event, endpoint, current_time)
+        raw_body, outbound_headers = _build_outbound_request(event, endpoint, current_time)
         result = await active_transport.send(
             url=endpoint.target_url,
-            payload=event.payload,
+            raw_body=raw_body,
             headers=outbound_headers,
             timeout_seconds=timeout_seconds,
         )

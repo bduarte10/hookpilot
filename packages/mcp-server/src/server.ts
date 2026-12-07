@@ -185,7 +185,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const snapshot = await buildSnapshot(repoRoot, apiBaseUrl);
     return {
       content: [{ type: "text", text: summarizeSnapshot(snapshot) }],
-      structuredContent: snapshot as unknown as Record<string, unknown>,
+      structuredContent: snapshot,
     };
   }
 
@@ -194,7 +194,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const snapshot = await buildSnapshot(repoRoot, apiBaseUrl, message);
     return {
       content: [{ type: "text", text: summarizeSnapshot(snapshot) }],
-      structuredContent: snapshot as unknown as Record<string, unknown>,
+      structuredContent: snapshot,
     };
   }
 
@@ -210,7 +210,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const snapshot = await buildSnapshot(repoRoot, apiBaseUrl, message);
     return {
       content: [{ type: "text", text: summarizeSnapshot(snapshot) }],
-      structuredContent: snapshot as unknown as Record<string, unknown>,
+      structuredContent: snapshot,
     };
   }
 

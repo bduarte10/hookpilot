@@ -3,12 +3,72 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
+import { z } from "zod";
 import type { HookPilotSnapshot } from "../types.js";
+
+const snapshotSchema = z.object({
+  generatedAt: z.string(),
+  repoRoot: z.string(),
+  contract: z.object({
+    openapiExists: z.boolean(),
+    schemaDtsExists: z.boolean(),
+    openapiVersion: z.string().nullable(),
+    operationCount: z.number(),
+    paths: z.array(z.string()),
+  }),
+  harness: z.object({
+    pluginName: z.string(),
+    pluginVersion: z.string(),
+    rulesFiles: z.array(z.string()),
+    skills: z.array(z.string()),
+    agents: z.array(z.string()),
+    hooks: z.array(z.string()),
+    adrs: z.array(z.string()),
+    specs: z.array(z.string()),
+    workflows: z.array(z.string()),
+  }),
+  runtime: z.object({
+    reachable: z.boolean(),
+    apiBaseUrl: z.string(),
+    healthStatus: z.string().nullable(),
+    databaseStatus: z.string().nullable(),
+    totalEvents: z.number(),
+    deliveredCount: z.number(),
+    deadLetterCount: z.number(),
+    successRatePct: z.number().nullable(),
+    latencyP50Ms: z.number().nullable(),
+    latencyP95Ms: z.number().nullable(),
+    openDriftAlerts: z.number(),
+    openCircuitBreakers: z.number(),
+    alerts: z.array(
+      z.object({
+        id: z.string(),
+        endpoint_id: z.string(),
+        event_id: z.string(),
+        event_type: z.string(),
+        severity: z.enum(["breaking", "additive"]),
+        status: z.enum(["open", "acknowledged", "baseline_updated"]),
+        created_at: z.string(),
+        resolved_at: z.string().nullable(),
+        diffs: z.array(
+          z.object({
+            path: z.string(),
+            change_type: z.enum(["type_changed", "removed", "added"]),
+            expected_type: z.string().nullable().optional(),
+            actual_type: z.string().nullable().optional(),
+          }),
+        ),
+      }),
+    ),
+  }),
+  lastMessage: z.string().optional(),
+});
 
 const app = new App({ name: "HookPilot", version: "0.1.0" }, {});
 
 let currentSnapshot: HookPilotSnapshot | null = null;
 let isBusy = false;
+let errorBanner: string | null = null;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -32,20 +92,20 @@ function makeKpi(label: string, value: string): HTMLDivElement {
 }
 
 function parseSnapshot(result: { structuredContent?: Record<string, unknown> }): HookPilotSnapshot | null {
-  const sc = result.structuredContent;
-  if (!sc || typeof sc !== "object" || !("contract" in sc) || !("harness" in sc)) {
-    return null;
-  }
-  return sc as unknown as HookPilotSnapshot;
+  const parsed = snapshotSchema.safeParse(result.structuredContent);
+  return parsed.success ? parsed.data : null;
 }
 
 async function callToolAndRender(name: string, args: Record<string, unknown> = {}): Promise<void> {
   isBusy = true;
+  errorBanner = null;
   render();
   try {
     const result = await app.callServerTool({ name, arguments: args });
     const next = parseSnapshot(result);
     if (next) currentSnapshot = next;
+  } catch (err) {
+    errorBanner = err instanceof Error ? err.message : "Failed to call HookPilot MCP tool.";
   } finally {
     isBusy = false;
     render();
@@ -121,6 +181,9 @@ function render(): void {
   }
 
   header.append(topRow, actions);
+  if (errorBanner) {
+    header.append(makeBadge(`Error: ${errorBanner}`, "danger"));
+  }
   if (snap.lastMessage) {
     header.append(el("div", "muted", snap.lastMessage));
   }

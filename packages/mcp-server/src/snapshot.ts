@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { createApiClient } from "@hookpilot/api-client";
 import type {
   ContractStatus,
   HarnessInventory,
   HookPilotSnapshot,
-  RuntimeDriftAlert,
   RuntimeTelemetry,
 } from "./types.js";
 
@@ -18,7 +18,7 @@ function safeListDir(dirPath: string): string[] {
 export function inspectHarness(repoRoot: string): HarnessInventory {
   const pluginDir = path.join(repoRoot, ".agents", "plugins", "hookpilot");
   let pluginName = "hookpilot";
-  let pluginVersion = "0.1.0";
+  let pluginVersion = "0.3.0";
 
   const manifestPath = path.join(pluginDir, "plugin.json");
   if (existsSync(manifestPath)) {
@@ -107,74 +107,61 @@ export function inspectContract(repoRoot: string): ContractStatus {
   }
 }
 
-async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit): Promise<T | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2000);
-  try {
-    const res = await fetch(url, { ...init, signal: controller.signal });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+function offlineRuntime(apiBaseUrl: string): RuntimeTelemetry {
+  return {
+    reachable: false,
+    apiBaseUrl,
+    healthStatus: null,
+    databaseStatus: null,
+    totalEvents: 0,
+    deliveredCount: 0,
+    deadLetterCount: 0,
+    successRatePct: null,
+    latencyP50Ms: null,
+    latencyP95Ms: null,
+    openDriftAlerts: 0,
+    openCircuitBreakers: 0,
+    alerts: [],
+  };
 }
 
 export async function inspectRuntime(apiBaseUrl: string): Promise<RuntimeTelemetry> {
-  const health = await fetchJsonWithTimeout<{ status?: string; database?: string }>(
-    `${apiBaseUrl}/api/v1/health`,
-  );
+  const client = createApiClient(apiBaseUrl);
+  const signal = AbortSignal.timeout(2000);
 
-  if (!health) {
+  try {
+    const healthRes = await client.GET("/api/v1/health", { signal });
+    if (!healthRes.data) {
+      return offlineRuntime(apiBaseUrl);
+    }
+
+    const [overviewRes, driftRes] = await Promise.all([
+      client.GET("/api/v1/telemetry/overview", { signal }),
+      client.GET("/api/v1/drift/alerts", {
+        params: { query: { status: "open", limit: 10 } },
+        signal,
+      }),
+    ]);
+
+    const overview = overviewRes.data;
     return {
-      reachable: false,
+      reachable: true,
       apiBaseUrl,
-      healthStatus: null,
-      databaseStatus: null,
-      totalEvents: 0,
-      deliveredCount: 0,
-      deadLetterCount: 0,
-      successRatePct: null,
-      latencyP50Ms: null,
-      latencyP95Ms: null,
-      openDriftAlerts: 0,
-      openCircuitBreakers: 0,
-      alerts: [],
+      healthStatus: healthRes.data.status,
+      databaseStatus: healthRes.data.database,
+      totalEvents: overview?.total_events ?? 0,
+      deliveredCount: overview?.delivered_count ?? 0,
+      deadLetterCount: overview?.dead_letter_count ?? 0,
+      successRatePct: overview?.success_rate_pct ?? null,
+      latencyP50Ms: overview?.latency_p50_ms ?? null,
+      latencyP95Ms: overview?.latency_p95_ms ?? null,
+      openDriftAlerts: overview?.open_drift_alerts ?? 0,
+      openCircuitBreakers: overview?.open_circuit_breakers ?? 0,
+      alerts: driftRes.data?.items ?? [],
     };
+  } catch {
+    return offlineRuntime(apiBaseUrl);
   }
-
-  const [overview, drift] = await Promise.all([
-    fetchJsonWithTimeout<{
-      total_events: number;
-      delivered_count: number;
-      dead_letter_count: number;
-      success_rate_pct: number;
-      latency_p50_ms: number | null;
-      latency_p95_ms: number | null;
-      open_drift_alerts: number;
-      open_circuit_breakers: number;
-    }>(`${apiBaseUrl}/api/v1/telemetry/overview`),
-    fetchJsonWithTimeout<{ items: RuntimeDriftAlert[] }>(
-      `${apiBaseUrl}/api/v1/drift/alerts?status=open&limit=10`,
-    ),
-  ]);
-
-  return {
-    reachable: true,
-    apiBaseUrl,
-    healthStatus: health.status ?? "ok",
-    databaseStatus: health.database ?? "unknown",
-    totalEvents: overview?.total_events ?? 0,
-    deliveredCount: overview?.delivered_count ?? 0,
-    deadLetterCount: overview?.dead_letter_count ?? 0,
-    successRatePct: overview?.success_rate_pct ?? null,
-    latencyP50Ms: overview?.latency_p50_ms ?? null,
-    latencyP95Ms: overview?.latency_p95_ms ?? null,
-    openDriftAlerts: overview?.open_drift_alerts ?? 0,
-    openCircuitBreakers: overview?.open_circuit_breakers ?? 0,
-    alerts: drift?.items ?? [],
-  };
 }
 
 export async function buildSnapshot(
@@ -199,33 +186,38 @@ export async function buildSnapshot(
 }
 
 export async function triggerChaosSimulation(apiBaseUrl: string): Promise<string> {
-  const res = await fetchJsonWithTimeout<{
-    endpoint_slug: string;
-    outcomes: Array<{ accepted: boolean; deduplicated: boolean }>;
-  }>(`${apiBaseUrl}/api/v1/simulator/run`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      scenarios: ["valid", "duplicate", "bad_signature", "stale_timestamp", "schema_mutated"],
-      process_immediately: true,
-    }),
-  });
-
-  if (!res) {
+  const client = createApiClient(apiBaseUrl);
+  try {
+    const res = await client.POST("/api/v1/simulator/run", {
+      body: {
+        scenarios: ["valid", "duplicate", "bad_signature", "stale_timestamp", "schema_mutated"],
+        process_immediately: true,
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.data) {
+      return `API unreachable at ${apiBaseUrl}. Start FastAPI with 'npm run dev:api'.`;
+    }
+    const accepted = res.data.outcomes.filter((o) => o.accepted).length;
+    const rejected = res.data.outcomes.filter((o) => !o.accepted).length;
+    return `Chaos simulation completed on ${res.data.endpoint_slug}: ${accepted} accepted, ${rejected} rejected (401).`;
+  } catch {
     return `API unreachable at ${apiBaseUrl}. Start FastAPI with 'npm run dev:api'.`;
   }
-  const accepted = res.outcomes.filter((o) => o.accepted).length;
-  const rejected = res.outcomes.filter((o) => !o.accepted).length;
-  return `Chaos simulation completed on ${res.endpoint_slug}: ${accepted} accepted, ${rejected} rejected (401).`;
 }
 
 export async function acknowledgeDriftAlert(apiBaseUrl: string, alertId: string): Promise<string> {
-  const res = await fetchJsonWithTimeout<{ id: string; status: string }>(
-    `${apiBaseUrl}/api/v1/drift/alerts/${encodeURIComponent(alertId)}/acknowledge`,
-    { method: "POST" },
-  );
-  if (!res) {
+  const client = createApiClient(apiBaseUrl);
+  try {
+    const res = await client.POST("/api/v1/drift/alerts/{alert_id}/acknowledge", {
+      params: { path: { alert_id: alertId } },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.data) {
+      return `Could not acknowledge drift alert ${alertId}.`;
+    }
+    return `Drift alert ${res.data.id} marked as ${res.data.status}.`;
+  } catch {
     return `Could not acknowledge drift alert ${alertId}.`;
   }
-  return `Drift alert ${res.id} marked as ${res.status}.`;
 }

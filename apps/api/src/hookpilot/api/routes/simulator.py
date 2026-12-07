@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hookpilot.config import Settings, get_settings
@@ -44,9 +45,13 @@ async def _get_or_create_demo_endpoint(session: AsyncSession) -> Endpoint:
         updated_at=now,
     )
     session.add(endpoint)
-    await session.commit()
-    await session.refresh(endpoint)
-    return endpoint
+    try:
+        await session.commit()
+        await session.refresh(endpoint)
+        return endpoint
+    except IntegrityError:
+        await session.rollback()
+        return (await session.execute(stmt)).scalar_one()
 
 
 @router.post("/run", response_model=SimulationResponse, operation_id="runChaosSimulation")

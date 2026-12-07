@@ -9,7 +9,7 @@ const distDir = path.join(pkgRoot, "dist");
 
 mkdirSync(distDir, { recursive: true });
 
-// 1. Bundle Node MCP stdio server
+// 1. Bundle Node MCP stdio server (bundle @hookpilot/api-client; keep MCP SDK external)
 await esbuild.build({
   entryPoints: [path.join(pkgRoot, "src/server.ts")],
   bundle: true,
@@ -17,7 +17,7 @@ await esbuild.build({
   format: "esm",
   target: "node22",
   outfile: path.join(distDir, "server.js"),
-  packages: "external",
+  external: ["@modelcontextprotocol/*", "zod"],
   banner: {
     js: "#!/usr/bin/env node",
   },
@@ -164,9 +164,9 @@ const html = `<!doctype html>
     </style>
   </head>
   <body>
-    <div id="app" class="stack">
+    <main id="app" class="stack">
       <div class="card">Loading HookPilot MCP App...</div>
-    </div>
+    </main>
     <script type="module">${appJs.replace(/<\/script>/gi, "<\\/script>")}</script>
   </body>
 </html>

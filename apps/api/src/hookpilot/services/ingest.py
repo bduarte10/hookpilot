@@ -51,7 +51,9 @@ async def ingest_webhook_event(
             WebhookEvent.endpoint_id == endpoint_id,
             WebhookEvent.idempotency_key == idempotency_key,
         )
-        existing = (await session.execute(stmt)).scalar_one()
+        existing = (await session.execute(stmt)).scalar_one_or_none()
+        if existing is None:
+            raise
         return existing, True
 
     event_id = event.id

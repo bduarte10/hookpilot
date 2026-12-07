@@ -16,6 +16,10 @@ from hookpilot.schemas.event import EventStatus, IngestResponse
 from hookpilot.services.hmac_auth import verify_signature
 from hookpilot.services.ingest import ingest_webhook_event
 
+REDACTED_HEADERS = frozenset(
+    {"authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"}
+)
+
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
 
@@ -55,6 +59,11 @@ async def ingest_webhook(
             detail="Missing X-Idempotency-Key (or X-Webhook-Id) header.",
         )
     idempotency_key = idempotency_key.strip()
+    if len(idempotency_key) > 255:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="X-Idempotency-Key exceeds maximum length of 255 characters.",
+        )
 
     raw_body = await request.body()
     verification = verify_signature(
@@ -91,8 +100,16 @@ async def ingest_webhook(
         request.headers.get("x-hookpilot-event-type")
         or (str(payload["type"]) if isinstance(payload.get("type"), str) else None)
         or "webhook.received"
-    )
-    captured_headers = {k.lower(): v for k, v in request.headers.items()}
+    ).strip()
+    if len(event_type) > 120:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Event type exceeds maximum length of 120 characters.",
+        )
+    captured_headers = {
+        k.lower(): ("[REDACTED]" if k.lower() in REDACTED_HEADERS else v)
+        for k, v in request.headers.items()
+    }
 
     event, deduplicated = await ingest_webhook_event(
         session,

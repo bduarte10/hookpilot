@@ -101,6 +101,25 @@ async def test_hmac_rejects_bad_signature_tampered_body_stale_ts_and_missing_key
     )
     assert resp_no_key.status_code == 400
 
+    # Oversized idempotency key (> 255 chars) returns clean 400
+    long_key_headers = _signed_headers(secret, body, idempotency_key="x" * 256)
+    resp_long_key = await async_client.post(
+        "/api/v1/ingest/security-checks", content=body, headers=long_key_headers
+    )
+    assert resp_long_key.status_code == 400
+
+    # Sensitive headers are redacted before persistence
+    secret_headers = _signed_headers(secret, body, idempotency_key="k-redact")
+    secret_headers["Authorization"] = "Bearer super-secret-token"
+    secret_headers["X-Api-Key"] = "sk_live_12345"
+    resp_redact = await async_client.post(
+        "/api/v1/ingest/security-checks", content=body, headers=secret_headers
+    )
+    assert resp_redact.status_code == 202
+    detail = (await async_client.get(f"/api/v1/events/{resp_redact.json()['event_id']}")).json()
+    assert detail["headers"]["authorization"] == "[REDACTED]"
+    assert detail["headers"]["x-api-key"] == "[REDACTED]"
+
 
 async def test_concurrent_duplicate_ingest_race_enforces_single_row(
     async_client: httpx.AsyncClient,
