@@ -84,6 +84,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drift/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Drift Alerts
+         * @description List schema drift alerts with optional endpoint and status filters.
+         */
+        get: operations["listDriftAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drift/alerts/{alert_id}/accept-baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Baseline
+         * @description Promote the alerting payload's schema to be the new endpoint baseline.
+         */
+        post: operations["acceptDriftBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drift/alerts/{alert_id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge Alert
+         * @description Acknowledge a schema drift alert without changing the baseline schema.
+         */
+        post: operations["acknowledgeDriftAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/endpoints": {
         parameters: {
             query?: never;
@@ -266,6 +326,46 @@ export interface paths {
          * @description Run chaotic webhook scenarios through real HMAC verification and idempotent ingestion.
          */
         post: operations["runChaosSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stream/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Events
+         * @description Stream live ingestion, delivery, drift, and replay events over SSE.
+         */
+        get: operations["streamEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telemetry/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Telemetry Overview
+         * @description Return aggregated SLA metrics, p50/p95 latency, and per-endpoint health.
+         */
+        get: operations["getTelemetryOverview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -465,6 +565,42 @@ export interface components {
             updated_at: string;
         };
         /**
+         * EndpointHealthSummary
+         * @description Per-endpoint SLA and reliability summary.
+         */
+        EndpointHealthSummary: {
+            /**
+             * Circuit State
+             * @enum {string}
+             */
+            circuit_state: "closed" | "open" | "half_open";
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Dead Letter Count */
+            dead_letter_count: number;
+            /** Delivered Count */
+            delivered_count: number;
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /** Latency P95 Ms */
+            latency_p95_ms: number | null;
+            /** Name */
+            name: string;
+            /** Open Drift Alerts */
+            open_drift_alerts: number;
+            /** Slug */
+            slug: string;
+            /** Success Rate Pct */
+            success_rate_pct: number;
+            /** Target Url */
+            target_url: string;
+            /** Total Events */
+            total_events: number;
+        };
+        /**
          * EndpointListResponse
          * @description Paginated/wrapped list of registered endpoints.
          */
@@ -617,6 +753,75 @@ export interface components {
             status: "pending" | "delivering" | "delivered" | "retrying" | "dead_letter";
         };
         /**
+         * SchemaDiffItem
+         * @description Single structural field difference between baseline and inbound payload.
+         */
+        SchemaDiffItem: {
+            /** Actual Type */
+            actual_type?: string | null;
+            /**
+             * Change Type
+             * @enum {string}
+             */
+            change_type: "type_changed" | "removed" | "added";
+            /** Expected Type */
+            expected_type?: string | null;
+            /** Path */
+            path: string;
+        };
+        /**
+         * SchemaDriftAlertListResponse
+         * @description Filtered list of schema drift alerts.
+         */
+        SchemaDriftAlertListResponse: {
+            /** Items */
+            items: components["schemas"]["SchemaDriftAlertRead"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * SchemaDriftAlertRead
+         * @description Persisted schema drift alert with structured field diffs.
+         */
+        SchemaDriftAlertRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Diffs */
+            diffs: components["schemas"]["SchemaDiffItem"][];
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Type */
+            event_type: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "breaking" | "additive";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "acknowledged" | "baseline_updated";
+        };
+        /**
          * SecretRotateRequest
          * @description Request payload for zero-downtime secret rotation.
          */
@@ -695,6 +900,34 @@ export interface components {
              * @enum {string}
              */
             scenario: "valid" | "duplicate" | "bad_signature" | "stale_timestamp" | "schema_mutated";
+        };
+        /**
+         * TelemetryOverviewResponse
+         * @description Control Plane global SLA overview.
+         */
+        TelemetryOverviewResponse: {
+            /** Dead Letter Count */
+            dead_letter_count: number;
+            /** Delivered Count */
+            delivered_count: number;
+            /** Endpoints */
+            endpoints: components["schemas"]["EndpointHealthSummary"][];
+            /** Latency P50 Ms */
+            latency_p50_ms: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms: number | null;
+            /** Open Circuit Breakers */
+            open_circuit_breakers: number;
+            /** Open Drift Alerts */
+            open_drift_alerts: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Retrying Count */
+            retrying_count: number;
+            /** Success Rate Pct */
+            success_rate_pct: number;
+            /** Total Events */
+            total_events: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -965,6 +1198,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DlqReplayResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listDriftAlerts: {
+        parameters: {
+            query?: {
+                endpoint_id?: string | null;
+                status?: ("open" | "acknowledged" | "baseline_updated") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaDriftAlertListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acceptDriftBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaDriftAlertRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acknowledgeDriftAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaDriftAlertRead"];
                 };
             };
             /** @description Validation Error */
@@ -1299,6 +1628,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SimulationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    streamEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    getTelemetryOverview: {
+        parameters: {
+            query?: {
+                endpoint_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryOverviewResponse"];
                 };
             };
             /** @description Validation Error */

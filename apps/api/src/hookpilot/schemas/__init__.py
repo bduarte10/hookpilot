@@ -7,6 +7,11 @@ from hookpilot.schemas.dlq import (
     DlqReplayRequest,
     DlqReplayResponse,
 )
+from hookpilot.schemas.drift import (
+    SchemaDiffItem,
+    SchemaDriftAlertListResponse,
+    SchemaDriftAlertRead,
+)
 from hookpilot.schemas.endpoint import (
     EndpointCreate,
     EndpointCreatedResponse,
@@ -30,6 +35,10 @@ from hookpilot.schemas.simulator import (
     SimulationResponse,
     SimulationScenarioOutcome,
 )
+from hookpilot.schemas.telemetry import (
+    EndpointHealthSummary,
+    TelemetryOverviewResponse,
+)
 
 __all__ = [
     "ChaosScenario",
@@ -41,16 +50,21 @@ __all__ = [
     "DlqReplayResponse",
     "EndpointCreate",
     "EndpointCreatedResponse",
+    "EndpointHealthSummary",
     "EndpointListResponse",
     "EndpointRead",
     "EndpointUpdate",
     "HealthResponse",
     "IngestResponse",
+    "SchemaDiffItem",
+    "SchemaDriftAlertListResponse",
+    "SchemaDriftAlertRead",
     "SecretRotateRequest",
     "SecretRotateResponse",
     "SimulationRequest",
     "SimulationResponse",
     "SimulationScenarioOutcome",
+    "TelemetryOverviewResponse",
     "WebhookEventDetail",
     "WebhookEventListResponse",
     "WebhookEventRead",

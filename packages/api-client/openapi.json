@@ -390,6 +390,88 @@
         "title": "EndpointCreatedResponse",
         "type": "object"
       },
+      "EndpointHealthSummary": {
+        "description": "Per-endpoint SLA and reliability summary.",
+        "properties": {
+          "circuit_state": {
+            "enum": [
+              "closed",
+              "open",
+              "half_open"
+            ],
+            "title": "Circuit State",
+            "type": "string"
+          },
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "dead_letter_count": {
+            "title": "Dead Letter Count",
+            "type": "integer"
+          },
+          "delivered_count": {
+            "title": "Delivered Count",
+            "type": "integer"
+          },
+          "endpoint_id": {
+            "format": "uuid",
+            "title": "Endpoint Id",
+            "type": "string"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_drift_alerts": {
+            "title": "Open Drift Alerts",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "success_rate_pct": {
+            "title": "Success Rate Pct",
+            "type": "number"
+          },
+          "target_url": {
+            "title": "Target Url",
+            "type": "string"
+          },
+          "total_events": {
+            "title": "Total Events",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "endpoint_id",
+          "name",
+          "slug",
+          "target_url",
+          "circuit_state",
+          "consecutive_failures",
+          "total_events",
+          "delivered_count",
+          "dead_letter_count",
+          "open_drift_alerts",
+          "success_rate_pct",
+          "latency_p95_ms"
+        ],
+        "title": "EndpointHealthSummary",
+        "type": "object"
+      },
       "EndpointListResponse": {
         "description": "Paginated/wrapped list of registered endpoints.",
         "properties": {
@@ -724,6 +806,152 @@
         "title": "IngestResponse",
         "type": "object"
       },
+      "SchemaDiffItem": {
+        "description": "Single structural field difference between baseline and inbound payload.",
+        "properties": {
+          "actual_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Type"
+          },
+          "change_type": {
+            "enum": [
+              "type_changed",
+              "removed",
+              "added"
+            ],
+            "title": "Change Type",
+            "type": "string"
+          },
+          "expected_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Type"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "change_type"
+        ],
+        "title": "SchemaDiffItem",
+        "type": "object"
+      },
+      "SchemaDriftAlertListResponse": {
+        "description": "Filtered list of schema drift alerts.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaDriftAlertRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SchemaDriftAlertListResponse",
+        "type": "object"
+      },
+      "SchemaDriftAlertRead": {
+        "description": "Persisted schema drift alert with structured field diffs.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "diffs": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaDiffItem"
+            },
+            "title": "Diffs",
+            "type": "array"
+          },
+          "endpoint_id": {
+            "format": "uuid",
+            "title": "Endpoint Id",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "severity": {
+            "enum": [
+              "breaking",
+              "additive"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "acknowledged",
+              "baseline_updated"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "endpoint_id",
+          "event_id",
+          "event_type",
+          "severity",
+          "diffs",
+          "status",
+          "created_at",
+          "resolved_at"
+        ],
+        "title": "SchemaDriftAlertRead",
+        "type": "object"
+      },
       "SecretRotateRequest": {
         "description": "Request payload for zero-downtime secret rotation.",
         "properties": {
@@ -906,6 +1134,87 @@
           "detail"
         ],
         "title": "SimulationScenarioOutcome",
+        "type": "object"
+      },
+      "TelemetryOverviewResponse": {
+        "description": "Control Plane global SLA overview.",
+        "properties": {
+          "dead_letter_count": {
+            "title": "Dead Letter Count",
+            "type": "integer"
+          },
+          "delivered_count": {
+            "title": "Delivered Count",
+            "type": "integer"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointHealthSummary"
+            },
+            "title": "Endpoints",
+            "type": "array"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "open_circuit_breakers": {
+            "title": "Open Circuit Breakers",
+            "type": "integer"
+          },
+          "open_drift_alerts": {
+            "title": "Open Drift Alerts",
+            "type": "integer"
+          },
+          "pending_count": {
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "retrying_count": {
+            "title": "Retrying Count",
+            "type": "integer"
+          },
+          "success_rate_pct": {
+            "title": "Success Rate Pct",
+            "type": "number"
+          },
+          "total_events": {
+            "title": "Total Events",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_events",
+          "delivered_count",
+          "pending_count",
+          "retrying_count",
+          "dead_letter_count",
+          "success_rate_pct",
+          "open_drift_alerts",
+          "open_circuit_breakers",
+          "latency_p50_ms",
+          "latency_p95_ms",
+          "endpoints"
+        ],
+        "title": "TelemetryOverviewResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -1504,6 +1813,189 @@
         ]
       }
     },
+    "/api/v1/drift/alerts": {
+      "get": {
+        "description": "List schema drift alerts with optional endpoint and status filters.",
+        "operationId": "listDriftAlerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "endpoint_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Endpoint Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "acknowledged",
+                    "baseline_updated"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaDriftAlertListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Drift Alerts",
+        "tags": [
+          "drift"
+        ]
+      }
+    },
+    "/api/v1/drift/alerts/{alert_id}/accept-baseline": {
+      "post": {
+        "description": "Promote the alerting payload's schema to be the new endpoint baseline.",
+        "operationId": "acceptDriftBaseline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaDriftAlertRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Baseline",
+        "tags": [
+          "drift"
+        ]
+      }
+    },
+    "/api/v1/drift/alerts/{alert_id}/acknowledge": {
+      "post": {
+        "description": "Acknowledge a schema drift alert without changing the baseline schema.",
+        "operationId": "acknowledgeDriftAlert",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaDriftAlertRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Alert",
+        "tags": [
+          "drift"
+        ]
+      }
+    },
     "/api/v1/endpoints": {
       "get": {
         "description": "List all registered webhook endpoints with masked secret previews.",
@@ -2019,6 +2511,77 @@
         "summary": "Run Simulation",
         "tags": [
           "simulator"
+        ]
+      }
+    },
+    "/api/v1/stream/events": {
+      "get": {
+        "description": "Stream live ingestion, delivery, drift, and replay events over SSE.",
+        "operationId": "streamEvents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stream Events",
+        "tags": [
+          "stream"
+        ]
+      }
+    },
+    "/api/v1/telemetry/overview": {
+      "get": {
+        "description": "Return aggregated SLA metrics, p50/p95 latency, and per-endpoint health.",
+        "operationId": "getTelemetryOverview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "endpoint_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Endpoint Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryOverviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Telemetry Overview",
+        "tags": [
+          "telemetry"
         ]
       }
     }

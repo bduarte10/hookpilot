@@ -23,6 +23,7 @@ from hookpilot.services.circuit_breaker import (
     record_delivery_failure,
     record_delivery_success,
 )
+from hookpilot.services.event_bus import event_bus
 from hookpilot.services.hmac_auth import compute_signature
 from hookpilot.services.time_utils import as_utc, utc_now
 
@@ -370,6 +371,17 @@ async def process_due_deliveries(
                 retrying += 1
 
     await session.commit()
+    if processed > 0:
+        event_bus.publish(
+            "delivery_updated",
+            {
+                "processed": processed,
+                "delivered": delivered,
+                "retrying": retrying,
+                "dead_lettered": dead_lettered,
+                "skipped_circuit_open": skipped_circuit_open,
+            },
+        )
     return DeliveryBatchSummary(
         processed=processed,
         delivered=delivered,
@@ -428,6 +440,7 @@ async def replay_dead_letter_event(
 
     await session.commit()
     await session.refresh(event)
+    event_bus.publish("dlq_replayed", {"replayed_count": 1, "event_ids": [str(event.id)]})
     return event
 
 
@@ -461,5 +474,10 @@ async def replay_dead_letter_batch(
     if reset_circuit:
         await _reset_endpoints_circuit(session, endpoint_ids, current_time)
 
+    replayed_ids = [str(event.id) for event in events]
     await session.commit()
+    event_bus.publish(
+        "dlq_replayed",
+        {"replayed_count": len(replayed_ids), "event_ids": replayed_ids},
+    )
     return events

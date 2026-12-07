@@ -11,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hookpilot.models.webhook import WebhookEvent
+from hookpilot.services.event_bus import event_bus
+from hookpilot.services.schema_drift import evaluate_and_record_drift
 from hookpilot.services.time_utils import as_utc, utc_now
 
 
@@ -43,7 +45,6 @@ async def ingest_webhook_event(
     try:
         await session.commit()
         await session.refresh(event)
-        return event, False
     except IntegrityError:
         await session.rollback()
         stmt = select(WebhookEvent).where(
@@ -52,3 +53,38 @@ async def ingest_webhook_event(
         )
         existing = (await session.execute(stmt)).scalar_one()
         return existing, True
+
+    event_id = event.id
+    event_bus.publish(
+        "event_ingested",
+        {
+            "event_id": str(event_id),
+            "endpoint_id": str(endpoint_id),
+            "event_type": event_type,
+            "status": "pending",
+        },
+    )
+
+    drift_alert = await evaluate_and_record_drift(
+        session,
+        endpoint_id=endpoint_id,
+        event_id=event_id,
+        event_type=event_type,
+        payload=payload,
+        now=received_at,
+    )
+    if drift_alert is not None:
+        event_bus.publish(
+            "schema_drift_detected",
+            {
+                "alert_id": str(drift_alert.id),
+                "endpoint_id": str(endpoint_id),
+                "event_id": str(event_id),
+                "event_type": event_type,
+                "severity": drift_alert.severity,
+                "diff_count": len(drift_alert.diffs),
+            },
+        )
+
+    await session.refresh(event)
+    return event, False
