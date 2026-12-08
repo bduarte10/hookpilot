@@ -43,6 +43,10 @@ class EndpointRead(BaseModel):
     secret_preview: str
     has_previous_secret: bool
     previous_secret_expires_at: datetime | None
+    outbound_secret_preview: str
+    has_previous_outbound_secret: bool
+    previous_outbound_secret_expires_at: datetime | None
+    outbound_shares_inbound_secret: bool
     is_active: bool
     max_retries: int
     circuit_state: CircuitState
@@ -55,9 +59,10 @@ class EndpointRead(BaseModel):
 
 
 class EndpointCreatedResponse(EndpointRead):
-    """Returned once upon endpoint creation, including the raw signing secret."""
+    """Returned once upon endpoint creation, including both raw secrets."""
 
     signing_secret: str
+    outbound_secret: str
 
 
 class EndpointListResponse(BaseModel):
@@ -80,3 +85,12 @@ class SecretRotateResponse(BaseModel):
     signing_secret: str
     secret_preview: str
     previous_secret_expires_at: datetime | None
+
+
+class OutboundSecretRotateResponse(BaseModel):
+    """New outbound signing secret and previous-secret expiry timestamp."""
+
+    endpoint_id: uuid.UUID
+    outbound_secret: str
+    outbound_secret_preview: str
+    previous_outbound_secret_expires_at: datetime | None

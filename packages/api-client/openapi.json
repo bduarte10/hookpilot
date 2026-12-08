@@ -273,7 +273,7 @@
         "type": "object"
       },
       "EndpointCreatedResponse": {
-        "description": "Returned once upon endpoint creation, including the raw signing secret.",
+        "description": "Returned once upon endpoint creation, including both raw secrets.",
         "properties": {
           "circuit_failure_threshold": {
             "title": "Circuit Failure Threshold",
@@ -313,6 +313,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "has_previous_outbound_secret": {
+            "title": "Has Previous Outbound Secret",
+            "type": "boolean"
+          },
           "has_previous_secret": {
             "title": "Has Previous Secret",
             "type": "boolean"
@@ -333,6 +337,30 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "outbound_secret": {
+            "title": "Outbound Secret",
+            "type": "string"
+          },
+          "outbound_secret_preview": {
+            "title": "Outbound Secret Preview",
+            "type": "string"
+          },
+          "outbound_shares_inbound_secret": {
+            "title": "Outbound Shares Inbound Secret",
+            "type": "boolean"
+          },
+          "previous_outbound_secret_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Outbound Secret Expires At"
           },
           "previous_secret_expires_at": {
             "anyOf": [
@@ -376,6 +404,10 @@
           "secret_preview",
           "has_previous_secret",
           "previous_secret_expires_at",
+          "outbound_secret_preview",
+          "has_previous_outbound_secret",
+          "previous_outbound_secret_expires_at",
+          "outbound_shares_inbound_secret",
           "is_active",
           "max_retries",
           "circuit_state",
@@ -385,7 +417,8 @@
           "circuit_recovery_seconds",
           "created_at",
           "updated_at",
-          "signing_secret"
+          "signing_secret",
+          "outbound_secret"
         ],
         "title": "EndpointCreatedResponse",
         "type": "object"
@@ -535,6 +568,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "has_previous_outbound_secret": {
+            "title": "Has Previous Outbound Secret",
+            "type": "boolean"
+          },
           "has_previous_secret": {
             "title": "Has Previous Secret",
             "type": "boolean"
@@ -555,6 +592,26 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "outbound_secret_preview": {
+            "title": "Outbound Secret Preview",
+            "type": "string"
+          },
+          "outbound_shares_inbound_secret": {
+            "title": "Outbound Shares Inbound Secret",
+            "type": "boolean"
+          },
+          "previous_outbound_secret_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Outbound Secret Expires At"
           },
           "previous_secret_expires_at": {
             "anyOf": [
@@ -594,6 +651,10 @@
           "secret_preview",
           "has_previous_secret",
           "previous_secret_expires_at",
+          "outbound_secret_preview",
+          "has_previous_outbound_secret",
+          "previous_outbound_secret_expires_at",
+          "outbound_shares_inbound_secret",
           "is_active",
           "max_retries",
           "circuit_state",
@@ -804,6 +865,44 @@
           "received_at"
         ],
         "title": "IngestResponse",
+        "type": "object"
+      },
+      "OutboundSecretRotateResponse": {
+        "description": "New outbound signing secret and previous-secret expiry timestamp.",
+        "properties": {
+          "endpoint_id": {
+            "format": "uuid",
+            "title": "Endpoint Id",
+            "type": "string"
+          },
+          "outbound_secret": {
+            "title": "Outbound Secret",
+            "type": "string"
+          },
+          "outbound_secret_preview": {
+            "title": "Outbound Secret Preview",
+            "type": "string"
+          },
+          "previous_outbound_secret_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Outbound Secret Expires At"
+          }
+        },
+        "required": [
+          "endpoint_id",
+          "outbound_secret",
+          "outbound_secret_preview",
+          "previous_outbound_secret_expires_at"
+        ],
+        "title": "OutboundSecretRotateResponse",
         "type": "object"
       },
       "SchemaDiffItem": {
@@ -2018,7 +2117,7 @@
         ]
       },
       "post": {
-        "description": "Register a new customer webhook endpoint and issue a signing secret once.",
+        "description": "Register a new customer webhook endpoint and issue both signing secrets once.",
         "operationId": "createEndpoint",
         "requestBody": {
           "content": {
@@ -2198,9 +2297,70 @@
         ]
       }
     },
+    "/api/v1/endpoints/{endpoint_id}/rotate-outbound-secret": {
+      "post": {
+        "description": "Rotate the outbound signing secret with an optional grace period for the old secret.",
+        "operationId": "rotateEndpointOutboundSecret",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "endpoint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Endpoint Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SecretRotateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboundSecretRotateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Endpoint Outbound Secret",
+        "tags": [
+          "endpoints"
+        ]
+      }
+    },
     "/api/v1/endpoints/{endpoint_id}/rotate-secret": {
       "post": {
-        "description": "Rotate an endpoint signing secret with an optional grace period for the old secret.",
+        "description": "Rotate the inbound signing secret with an optional grace period for the old secret.",
         "operationId": "rotateEndpointSecret",
         "parameters": [
           {

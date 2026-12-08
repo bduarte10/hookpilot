@@ -44,3 +44,7 @@ async def test_chaos_simulator_runs_all_scenarios(async_client: httpx.AsyncClien
     # 3 distinct accepted events (valid, duplicate-first, schema_mutated) delivered to sim://ok
     assert data["delivery_summary"] is not None
     assert data["delivery_summary"]["delivered"] == 3
+
+    demo = (await async_client.get(f"/api/v1/endpoints/{data['endpoint_id']}")).json()
+    assert demo["outbound_secret_preview"].startswith("whout_")
+    assert demo["outbound_shares_inbound_secret"] is False

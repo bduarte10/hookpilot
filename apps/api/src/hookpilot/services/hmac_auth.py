@@ -20,9 +20,29 @@ class SignatureVerificationResult:
     matched_previous_secret: bool = False
 
 
-def generate_signing_secret() -> str:
+INBOUND_SECRET_PREFIX = "whsec_"
+OUTBOUND_SECRET_PREFIX = "whout_"
+
+
+def generate_signing_secret(prefix: str = INBOUND_SECRET_PREFIX) -> str:
     """Generate a high-entropy webhook signing secret."""
-    return f"whsec_{secrets.token_hex(24)}"
+    return f"{prefix}{secrets.token_hex(24)}"
+
+
+def live_secrets(
+    active: str,
+    previous: str | None,
+    previous_expires_at: datetime | None,
+    now: datetime,
+) -> list[str]:
+    """Return the active secret, followed by the previous one while its grace period lasts."""
+    if (
+        previous is not None
+        and previous_expires_at is not None
+        and as_utc(now) < as_utc(previous_expires_at)
+    ):
+        return [active, previous]
+    return [active]
 
 
 def mask_secret(secret: str) -> str:

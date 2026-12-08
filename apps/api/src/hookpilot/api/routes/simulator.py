@@ -16,7 +16,7 @@ from hookpilot.schemas.simulator import (
     SimulationResponse,
     SimulationScenarioOutcome,
 )
-from hookpilot.services.hmac_auth import generate_signing_secret
+from hookpilot.services.hmac_auth import OUTBOUND_SECRET_PREFIX, generate_signing_secret
 from hookpilot.services.simulator import run_chaos_simulation
 from hookpilot.services.time_utils import utc_now
 
@@ -35,6 +35,7 @@ async def _get_or_create_demo_endpoint(session: AsyncSession) -> Endpoint:
         slug="chaos-demo",
         target_url="sim://ok",
         signing_secret=generate_signing_secret(),
+        outbound_secret=generate_signing_secret(OUTBOUND_SECRET_PREFIX),
         is_active=True,
         max_retries=5,
         circuit_state="closed",

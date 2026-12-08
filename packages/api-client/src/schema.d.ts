@@ -159,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Create Endpoint
-         * @description Register a new customer webhook endpoint and issue a signing secret once.
+         * @description Register a new customer webhook endpoint and issue both signing secrets once.
          */
         post: operations["createEndpoint"];
         delete?: never;
@@ -212,6 +212,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/endpoints/{endpoint_id}/rotate-outbound-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Endpoint Outbound Secret
+         * @description Rotate the outbound signing secret with an optional grace period for the old secret.
+         */
+        post: operations["rotateEndpointOutboundSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/endpoints/{endpoint_id}/rotate-secret": {
         parameters: {
             query?: never;
@@ -223,7 +243,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate Endpoint Secret
-         * @description Rotate an endpoint signing secret with an optional grace period for the old secret.
+         * @description Rotate the inbound signing secret with an optional grace period for the old secret.
          */
         post: operations["rotateEndpointSecret"];
         delete?: never;
@@ -514,7 +534,7 @@ export interface components {
         };
         /**
          * EndpointCreatedResponse
-         * @description Returned once upon endpoint creation, including the raw signing secret.
+         * @description Returned once upon endpoint creation, including both raw secrets.
          */
         EndpointCreatedResponse: {
             /** Circuit Failure Threshold */
@@ -535,6 +555,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Has Previous Outbound Secret */
+            has_previous_outbound_secret: boolean;
             /** Has Previous Secret */
             has_previous_secret: boolean;
             /**
@@ -548,6 +570,14 @@ export interface components {
             max_retries: number;
             /** Name */
             name: string;
+            /** Outbound Secret */
+            outbound_secret: string;
+            /** Outbound Secret Preview */
+            outbound_secret_preview: string;
+            /** Outbound Shares Inbound Secret */
+            outbound_shares_inbound_secret: boolean;
+            /** Previous Outbound Secret Expires At */
+            previous_outbound_secret_expires_at: string | null;
             /** Previous Secret Expires At */
             previous_secret_expires_at: string | null;
             /** Secret Preview */
@@ -633,6 +663,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Has Previous Outbound Secret */
+            has_previous_outbound_secret: boolean;
             /** Has Previous Secret */
             has_previous_secret: boolean;
             /**
@@ -646,6 +678,12 @@ export interface components {
             max_retries: number;
             /** Name */
             name: string;
+            /** Outbound Secret Preview */
+            outbound_secret_preview: string;
+            /** Outbound Shares Inbound Secret */
+            outbound_shares_inbound_secret: boolean;
+            /** Previous Outbound Secret Expires At */
+            previous_outbound_secret_expires_at: string | null;
             /** Previous Secret Expires At */
             previous_secret_expires_at: string | null;
             /** Secret Preview */
@@ -751,6 +789,23 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "delivering" | "delivered" | "retrying" | "dead_letter";
+        };
+        /**
+         * OutboundSecretRotateResponse
+         * @description New outbound signing secret and previous-secret expiry timestamp.
+         */
+        OutboundSecretRotateResponse: {
+            /**
+             * Endpoint Id
+             * Format: uuid
+             */
+            endpoint_id: string;
+            /** Outbound Secret */
+            outbound_secret: string;
+            /** Outbound Secret Preview */
+            outbound_secret_preview: string;
+            /** Previous Outbound Secret Expires At */
+            previous_outbound_secret_expires_at: string | null;
         };
         /**
          * SchemaDiffItem
@@ -1444,6 +1499,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EndpointRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotateEndpointOutboundSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecretRotateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSecretRotateResponse"];
                 };
             };
             /** @description Validation Error */

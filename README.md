@@ -99,8 +99,11 @@ flowchart LR
 - **Constant-Time HMAC & Zero-Downtime Secret Rotation**
   - Signs and verifies `v1=<hex(HMAC-SHA256(secret, "{timestamp}.{raw_body}"))>` via `hmac.compare_digest`.
   - Enforces a configurable `±300s` anti-replay timestamp window.
-  - Exposes raw `signing_secret` **only once** on creation/rotation; all `GET` routes return masked `secret_preview`.
+  - Each endpoint has two secrets: `signing_secret` (`whsec_`, held by the producer, verifies ingest) and `outbound_secret` (`whout_`, held by the destination, signs deliveries).
+  - Exposes each raw secret **only once** on creation/rotation; all `GET` routes return masked previews.
   - Supports grace-period secret rotation (`POST /api/v1/endpoints/{id}/rotate-secret`) accepting both active and previous secrets until expiry.
+  - Outbound rotation (`POST /api/v1/endpoints/{id}/rotate-outbound-secret`) sends two space-separated `v1=` signatures until the grace period ends; the receiver accepts either.
+  - Endpoints created before migration `0003` share one secret in both directions and report `outbound_shares_inbound_secret: true` until the inbound secret is rotated.
   - Redacts sensitive inbound headers (`Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`) before storing event metadata.
 - **Database-Enforced Idempotency**
   - Enforced by `UNIQUE(endpoint_id, idempotency_key)` in PostgreSQL/SQLite — never in-memory checks.
@@ -239,7 +242,7 @@ Open **`http://localhost:3000`** in your browser.
        "circuit_recovery_seconds": 60
      }'
    ```
-   Copy the returned one-time `signing_secret` (`whsec_...`).
+   Copy the returned one-time `signing_secret` (`whsec_...`) for the producer. `outbound_secret` (`whout_...`) goes to the destination.
 
 2. Sign and send a webhook (Python one-liner):
    ```bash
@@ -295,11 +298,12 @@ Interactive OpenAPI docs are available at `http://localhost:8000/docs` when Fast
 | Domain | Method & Path | Operation ID | Description |
 | :--- | :--- | :--- | :--- |
 | **System** | `GET /api/v1/health` | `getHealth` | Service version, environment, and DB connectivity probe |
-| **Endpoints** | `POST /api/v1/endpoints` | `createEndpoint` | Register endpoint; returns raw `signing_secret` once |
+| **Endpoints** | `POST /api/v1/endpoints` | `createEndpoint` | Register endpoint; returns raw `signing_secret` and `outbound_secret` once |
 | | `GET /api/v1/endpoints` | `listEndpoints` | List endpoints with masked `secret_preview` |
 | | `GET /api/v1/endpoints/{endpoint_id}` | `getEndpoint` | Get single endpoint metadata |
 | | `PATCH /api/v1/endpoints/{endpoint_id}` | `updateEndpoint` | Update URL, active state, retries, or circuit thresholds |
-| | `POST /api/v1/endpoints/{endpoint_id}/rotate-secret` | `rotateEndpointSecret` | Zero-downtime secret rotation with grace period |
+| | `POST /api/v1/endpoints/{endpoint_id}/rotate-secret` | `rotateEndpointSecret` | Zero-downtime inbound secret rotation with grace period |
+| | `POST /api/v1/endpoints/{endpoint_id}/rotate-outbound-secret` | `rotateEndpointOutboundSecret` | Zero-downtime outbound secret rotation with grace period |
 | | `POST /api/v1/endpoints/{endpoint_id}/reset-circuit` | `resetEndpointCircuit` | Human-in-the-Loop circuit breaker reset |
 | **Ingestion** | `POST /api/v1/ingest/{endpoint_slug}` | `ingestWebhook` | Constant-time HMAC + anti-replay + DB idempotent ingest |
 | **Events** | `GET /api/v1/events` | `listEvents` | Filterable list of ingested events |

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import hmac
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -20,13 +21,35 @@ from hookpilot.schemas.endpoint import (
     EndpointListResponse,
     EndpointRead,
     EndpointUpdate,
+    OutboundSecretRotateResponse,
     SecretRotateRequest,
     SecretRotateResponse,
 )
-from hookpilot.services.hmac_auth import generate_signing_secret, mask_secret
+from hookpilot.services.hmac_auth import (
+    OUTBOUND_SECRET_PREFIX,
+    generate_signing_secret,
+    live_secrets,
+    mask_secret,
+)
 from hookpilot.services.time_utils import utc_now
 
 router = APIRouter(prefix="/endpoints", tags=["endpoints"])
+
+
+def _outbound_shares_inbound_secret(endpoint: Endpoint, now: datetime) -> bool:
+    inbound = live_secrets(
+        endpoint.signing_secret,
+        endpoint.previous_secret,
+        endpoint.previous_secret_expires_at,
+        now,
+    )
+    outbound = live_secrets(
+        endpoint.outbound_secret,
+        endpoint.outbound_previous_secret,
+        endpoint.outbound_previous_secret_expires_at,
+        now,
+    )
+    return any(hmac.compare_digest(out, inn) for out in outbound for inn in inbound)
 
 
 def _to_endpoint_read(endpoint: Endpoint) -> EndpointRead:
@@ -38,6 +61,10 @@ def _to_endpoint_read(endpoint: Endpoint) -> EndpointRead:
         secret_preview=mask_secret(endpoint.signing_secret),
         has_previous_secret=endpoint.previous_secret is not None,
         previous_secret_expires_at=endpoint.previous_secret_expires_at,
+        outbound_secret_preview=mask_secret(endpoint.outbound_secret),
+        has_previous_outbound_secret=endpoint.outbound_previous_secret is not None,
+        previous_outbound_secret_expires_at=endpoint.outbound_previous_secret_expires_at,
+        outbound_shares_inbound_secret=_outbound_shares_inbound_secret(endpoint, utc_now()),
         is_active=endpoint.is_active,
         max_retries=endpoint.max_retries,
         circuit_state=cast(CircuitState, endpoint.circuit_state),
@@ -60,14 +87,16 @@ async def create_endpoint(
     body: EndpointCreate,
     session: AsyncSession = Depends(get_async_session),  # noqa: B008
 ) -> EndpointCreatedResponse:
-    """Register a new customer webhook endpoint and issue a signing secret once."""
+    """Register a new customer webhook endpoint and issue both signing secrets once."""
     secret = generate_signing_secret()
+    outbound_secret = generate_signing_secret(OUTBOUND_SECRET_PREFIX)
     now = utc_now()
     endpoint = Endpoint(
         name=body.name,
         slug=body.slug,
         target_url=body.target_url,
         signing_secret=secret,
+        outbound_secret=outbound_secret,
         is_active=True,
         max_retries=body.max_retries,
         circuit_state="closed",
@@ -89,7 +118,9 @@ async def create_endpoint(
         ) from exc
 
     base = _to_endpoint_read(endpoint)
-    return EndpointCreatedResponse(**base.model_dump(), signing_secret=secret)
+    return EndpointCreatedResponse(
+        **base.model_dump(), signing_secret=secret, outbound_secret=outbound_secret
+    )
 
 
 @router.get("", response_model=EndpointListResponse, operation_id="listEndpoints")
@@ -146,7 +177,7 @@ async def rotate_endpoint_secret(
     body: SecretRotateRequest | None = None,
     session: AsyncSession = Depends(get_async_session),  # noqa: B008
 ) -> SecretRotateResponse:
-    """Rotate an endpoint signing secret with an optional grace period for the old secret."""
+    """Rotate the inbound signing secret with an optional grace period for the old secret."""
     endpoint = await session.get(Endpoint, endpoint_id)
     if endpoint is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Endpoint not found.")
@@ -174,6 +205,47 @@ async def rotate_endpoint_secret(
         signing_secret=new_secret,
         secret_preview=mask_secret(new_secret),
         previous_secret_expires_at=endpoint.previous_secret_expires_at,
+    )
+
+
+@router.post(
+    "/{endpoint_id}/rotate-outbound-secret",
+    response_model=OutboundSecretRotateResponse,
+    operation_id="rotateEndpointOutboundSecret",
+)
+async def rotate_endpoint_outbound_secret(
+    endpoint_id: uuid.UUID,
+    body: SecretRotateRequest | None = None,
+    session: AsyncSession = Depends(get_async_session),  # noqa: B008
+) -> OutboundSecretRotateResponse:
+    """Rotate the outbound signing secret with an optional grace period for the old secret."""
+    endpoint = await session.get(Endpoint, endpoint_id)
+    if endpoint is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Endpoint not found.")
+
+    request_body = body if body is not None else SecretRotateRequest()
+    now = utc_now()
+    new_secret = generate_signing_secret(OUTBOUND_SECRET_PREFIX)
+
+    if request_body.grace_period_seconds > 0:
+        endpoint.outbound_previous_secret = endpoint.outbound_secret
+        endpoint.outbound_previous_secret_expires_at = now + timedelta(
+            seconds=request_body.grace_period_seconds
+        )
+    else:
+        endpoint.outbound_previous_secret = None
+        endpoint.outbound_previous_secret_expires_at = None
+
+    endpoint.outbound_secret = new_secret
+    endpoint.updated_at = now
+    await session.commit()
+    await session.refresh(endpoint)
+
+    return OutboundSecretRotateResponse(
+        endpoint_id=endpoint.id,
+        outbound_secret=new_secret,
+        outbound_secret_preview=mask_secret(new_secret),
+        previous_outbound_secret_expires_at=endpoint.outbound_previous_secret_expires_at,
     )
 
 

@@ -42,7 +42,10 @@ export function ControlPlane() {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [lastSimulation, setLastSimulation] = useState<SimulationResponse | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [createdSecrets, setCreatedSecrets] = useState<{
+    inbound: string;
+    outbound: string;
+  } | null>(null);
   const [formName, setFormName] = useState("");
   const [formSlug, setFormSlug] = useState("");
   const [formUrl, setFormUrl] = useState("sim://ok");
@@ -229,7 +232,10 @@ export function ControlPlane() {
         setFormError("Could not create endpoint. Check slug format and uniqueness.");
         return;
       }
-      setCreatedSecret(res.data.signing_secret);
+      setCreatedSecrets({
+        inbound: res.data.signing_secret,
+        outbound: res.data.outbound_secret,
+      });
       setFormName("");
       setFormSlug("");
       setFormUrl("sim://ok");
@@ -319,18 +325,29 @@ export function ControlPlane() {
         </div>
       </header>
 
-      {createdSecret ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
-          <div>
-            <strong>Endpoint created.</strong> Copy your one-time HMAC signing secret:{" "}
-            <code className="rounded bg-zinc-950 px-2 py-0.5 font-mono text-emerald-300">
-              {createdSecret}
-            </code>
+      {createdSecrets ? (
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
+          <div className="space-y-1.5">
+            <p>
+              <strong>Endpoint created.</strong> Copy both one-time HMAC secrets now.
+            </p>
+            <p>
+              Secret for the producer (inbound):{" "}
+              <code className="break-all rounded bg-zinc-950 px-2 py-0.5 font-mono text-emerald-300">
+                {createdSecrets.inbound}
+              </code>
+            </p>
+            <p>
+              Secret for the destination (outbound):{" "}
+              <code className="break-all rounded bg-zinc-950 px-2 py-0.5 font-mono text-emerald-300">
+                {createdSecrets.outbound}
+              </code>
+            </p>
           </div>
           <button
             type="button"
-            onClick={() => setCreatedSecret(null)}
-            aria-label="Dismiss signing secret banner"
+            onClick={() => setCreatedSecrets(null)}
+            aria-label="Dismiss signing secrets banner"
             className="text-emerald-300 hover:text-emerald-100"
           >
             <X className="h-4 w-4" aria-hidden="true" />

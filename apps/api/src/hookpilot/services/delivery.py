@@ -24,7 +24,7 @@ from hookpilot.services.circuit_breaker import (
     record_delivery_success,
 )
 from hookpilot.services.event_bus import event_bus
-from hookpilot.services.hmac_auth import compute_signature
+from hookpilot.services.hmac_auth import compute_signature, live_secrets
 from hookpilot.services.time_utils import as_utc, utc_now
 
 
@@ -220,7 +220,15 @@ def _build_outbound_request(
 ) -> tuple[bytes, dict[str, str]]:
     timestamp = int(now.timestamp())
     body_bytes = json.dumps(event.payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
-    signature = compute_signature(endpoint.signing_secret, timestamp, body_bytes)
+    signature = " ".join(
+        compute_signature(secret, timestamp, body_bytes)
+        for secret in live_secrets(
+            endpoint.outbound_secret,
+            endpoint.outbound_previous_secret,
+            endpoint.outbound_previous_secret_expires_at,
+            now,
+        )
+    )
     headers = {
         "Content-Type": "application/json",
         "X-HookPilot-Delivery-Id": str(event.id),
