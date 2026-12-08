@@ -43,7 +43,9 @@ dead_letter ──replay (human)──▶ pending                      (unchange
 - `in_flight` is never set outside the claim step and never left except by the record step or a reclaim.
 - `delivered` and `dead_letter` keep `lease_expires_at = NULL`.
 
-### Migration `0003_delivery_lease`
+### Migration `0004_delivery_lease`
+
+`down_revision = "0003_outbound_signing_secret"`. It depends on the migration from spec 0004 (issue #2) landing first; if the order changes, renumber so Alembic keeps a single head.
 
 - Add `webhook_events.lease_expires_at TIMESTAMPTZ NULL`.
 - Add index `ix_webhook_events_lease_expires_at` on `lease_expires_at`. The claim query reads it only for `in_flight` rows; on PostgreSQL the index is partial (`WHERE status = 'in_flight'`), on SQLite it is a plain index.
@@ -108,7 +110,7 @@ The lost attempt counts toward `max_retries` because the request may have reache
 
 ### 3.6 Errors from the transport are not swallowed
 
-`DeliveryTransport.send` returns a `DeliveryResult` for HTTP errors and timeouts. Any other exception propagates out of `process_due_deliveries` after the events already recorded are committed. The event being sent stays `in_flight` and is recovered by §3.4. The worker loop logs the exception at `warning` with the event id (today it logs at `debug`).
+`DeliveryTransport.send` returns a `DeliveryResult` for HTTP errors and timeouts. Any other exception propagates out of `process_due_deliveries` after the events already recorded are committed. The event being sent stays `in_flight` and is recovered by §3.4. How the worker loop logs that exception is handled by issue #5.
 
 ---
 
@@ -133,5 +135,5 @@ Tests in `apps/api/tests/test_delivery_and_dlq.py`, run on SQLite and, where mar
 7. **Lease bound.** `lease_seconds = timeout_seconds + 9` raises `ValueError` before any claim.
 8. **Existing tests keep passing unchanged**, including `test_circuit_breaker_opens_probes_half_open_and_closes` and, on PostgreSQL, `test_concurrent_workers_never_deliver_an_event_twice`.
 9. **Half-open single probe (PostgreSQL).** Endpoint in `half_open` (recovery elapsed), two due events, two concurrent workers with a slow transport: exactly one request is sent while the probe is in flight.
-10. **Migration.** `alembic upgrade head` then `downgrade -1` on an empty database succeeds; downgrade with an `in_flight` row raises.
+10. **Migration.** `alembic heads` shows a single head, `0004_delivery_lease`. `alembic upgrade head` then `downgrade 0003_outbound_signing_secret` on an empty database succeeds; the downgrade with an `in_flight` row raises.
 11. `npm run contract:sync` produces the `lease_expires_at` field and the `in_flight` and `lease_expired` enum values, and `./scripts/verify.sh` passes.
