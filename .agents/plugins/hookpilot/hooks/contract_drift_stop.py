@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stop hook that blocks completion when OpenAPI contract drift exists."""
+"""Stop hook that blocks completion unless scripts/check-contract.sh passes."""
 
 import json
 import shutil
@@ -7,55 +7,60 @@ import subprocess
 import sys
 from pathlib import Path
 
+OUTPUT_TAIL_CHARS = 2000
+
 
 def resolve_repo_root(payload: dict[str, object]) -> Path:
     """Resolve the repository root from hook payload cwd or script location."""
     cwd_val = payload.get("cwd")
     if isinstance(cwd_val, str) and cwd_val:
         candidate = Path(cwd_val)
-        if (candidate / "apps" / "api" / "scripts" / "export_openapi.py").exists():
+        if (candidate / "scripts" / "check-contract.sh").exists():
             return candidate
     return Path(__file__).resolve().parents[4]
 
 
-def check_contract_drift(repo_root: Path) -> dict[str, str]:
-    """Check whether FastAPI OpenAPI schema matches packages/api-client/openapi.json."""
-    api_dir = repo_root / "apps" / "api"
-    export_script = api_dir / "scripts" / "export_openapi.py"
-    if not export_script.exists():
-        return {}
+def check_contract(repo_root: Path) -> dict[str, str]:
+    """Run scripts/check-contract.sh. Return {} when it passes, else a continue decision with the error."""
+    script = repo_root / "scripts" / "check-contract.sh"
+    if not script.exists():
+        return {
+            "decision": "continue",
+            "reason": f"Contract check could not run: {script} is missing.",
+        }
 
-    venv_python = api_dir / ".venv" / "bin" / "python"
-    if venv_python.exists():
-        cmd = [str(venv_python), str(export_script), "--check"]
-    elif shutil.which("uv"):
-        cmd = ["uv", "run", "python", str(export_script), "--check"]
-    else:
-        return {}
+    if shutil.which("uv") is None:
+        return {
+            "decision": "continue",
+            "reason": (
+                "Contract check could not run: 'uv' is not on PATH. "
+                "Install uv, then run 'uv sync --directory apps/api'."
+            ),
+        }
 
     result = subprocess.run(
-        cmd,
-        cwd=str(api_dir),
+        ["bash", str(script)],
+        cwd=str(repo_root),
         capture_output=True,
         text=True,
         check=False,
     )
+    if result.returncode == 0:
+        return {}
 
-    if result.returncode != 0:
-        combined = f"{result.stdout}\n{result.stderr}"
-        if "OpenAPI" in combined:
-            return {
-                "decision": "continue",
-                "reason": (
-                    "OpenAPI contract drift detected. "
-                    "Run 'npm run contract:sync' and './scripts/verify.sh' before finishing."
-                ),
-            }
-    return {}
+    output = f"{result.stdout}\n{result.stderr}".strip()[-OUTPUT_TAIL_CHARS:]
+    return {
+        "decision": "continue",
+        "reason": (
+            f"OpenAPI contract check failed (exit {result.returncode}). "
+            "Run 'npm run contract:sync' and './scripts/verify.sh' before finishing.\n"
+            f"{output}"
+        ),
+    }
 
 
 def main() -> int:
-    """Read Stop hook payload from stdin and emit continuation JSON if drifted."""
+    """Read Stop hook payload from stdin and emit continuation JSON when the contract check fails."""
     raw = sys.stdin.read().strip()
     if not raw:
         print("{}")
@@ -70,9 +75,9 @@ def main() -> int:
     if "--claude-code" in sys.argv[1:]:
         if payload.get("stop_hook_active") is True:
             return 0
-        drift = check_contract_drift(resolve_repo_root(payload))
-        if drift:
-            print(json.dumps({"decision": "block", "reason": drift["reason"]}))
+        failure = check_contract(resolve_repo_root(payload))
+        if failure:
+            print(json.dumps({"decision": "block", "reason": failure["reason"]}))
         return 0
 
     if payload.get("continuationActive") is True:
@@ -84,7 +89,7 @@ def main() -> int:
         return 0
 
     repo_root = resolve_repo_root(payload)
-    print(json.dumps(check_contract_drift(repo_root)))
+    print(json.dumps(check_contract(repo_root)))
     return 0
 
 

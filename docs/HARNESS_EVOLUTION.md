@@ -111,3 +111,16 @@ This log documents real agent/environment failure modes encountered while buildi
 - **Harness Upgrade Applied:**
   - `scripts/check-contract.sh` now uses a template that ends in `X`s and fails fast if any `scripts/*.sh` template has characters after its `X`s.
 - **Verification:** Two concurrent `./scripts/check-contract.sh` runs on macOS both pass with zero drift.
+
+---
+
+## Entry #008 — The Drift Hook Reported "No Drift" When It Could Not Check
+
+- **Date:** 2026-12-07
+- **Phase:** Post-Fase 3 (issue #8)
+- **Trigger / Observation:** `contract_drift_stop.py` returned `{}` (clean) when neither `apps/api/.venv` nor `uv` existed, and when the export failed with output lacking the word `OpenAPI`. It compared only `openapi.json`, so a stale `schema.d.ts` passed the hook.
+- **Root Cause:** The hook re-implemented part of `check-contract.sh` and treated every unexpected outcome as success.
+- **Harness Upgrade Applied:**
+  - The hook runs `scripts/check-contract.sh` (both artifacts). Any failure to run it, including a missing `uv`, returns a `continue` or `block` decision with the error.
+  - `verify.sh` gate 5 builds a fixture repo and checks: drift in `openapi.json`, drift only in `schema.d.ts`, and a missing `uv`.
+- **Verification:** `./scripts/verify.sh` passes on the clean tree; the fixture cases assert the block decision and its reason.
