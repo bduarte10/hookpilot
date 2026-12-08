@@ -42,6 +42,11 @@ class Endpoint(Base):
     previous_secret_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    outbound_secret: Mapped[str] = mapped_column(String(128), nullable=False)
+    outbound_previous_secret: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    outbound_previous_secret_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     max_retries: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
     circuit_state: Mapped[str] = mapped_column(String(20), nullable=False, default="closed")

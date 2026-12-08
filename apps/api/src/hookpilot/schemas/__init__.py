@@ -18,6 +18,7 @@ from hookpilot.schemas.endpoint import (
     EndpointListResponse,
     EndpointRead,
     EndpointUpdate,
+    OutboundSecretRotateResponse,
     SecretRotateRequest,
     SecretRotateResponse,
 )
@@ -56,6 +57,7 @@ __all__ = [
     "EndpointUpdate",
     "HealthResponse",
     "IngestResponse",
+    "OutboundSecretRotateResponse",
     "SchemaDiffItem",
     "SchemaDriftAlertListResponse",
     "SchemaDriftAlertRead",

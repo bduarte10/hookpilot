@@ -305,7 +305,7 @@ async def test_outbound_delivery_signs_exact_wire_bytes(
         raw_body=wire_body,
         signature_header=wire_headers.get("X-HookPilot-Signature"),
         timestamp_header=wire_headers.get("X-HookPilot-Timestamp"),
-        active_secret=secret,
+        active_secret=str(ep["outbound_secret"]),
     )
     assert verification.valid is True
 
