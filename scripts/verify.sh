@@ -19,7 +19,14 @@ echo "=== [2/8] API Typecheck (mypy --strict) ==="
 echo "=== [3/8] API Tests (pytest) ==="
 (
   cd "${ROOT_DIR}/apps/api"
-  uv run pytest
+  echo "--- SQLite ---"
+  env -u TEST_DATABASE_URL uv run pytest
+  if [[ -n "${TEST_DATABASE_URL:-}" ]]; then
+    echo "--- PostgreSQL ---"
+    uv run pytest
+  else
+    echo "--- PostgreSQL: SKIPPED (TEST_DATABASE_URL is not set; the api-postgres CI job must pass) ---"
+  fi
 )
 
 echo "=== [4/8] OpenAPI & TypeScript Contract Check ==="
@@ -159,3 +166,6 @@ npm --workspace @hookpilot/web run typecheck
 npm --workspace @hookpilot/web run build
 
 echo "=== ALL 8 HOOKPILOT VERIFICATION GATES PASSED ==="
+if [[ -z "${TEST_DATABASE_URL:-}" ]]; then
+  echo "PostgreSQL tests were SKIPPED: check the api-postgres CI job."
+fi
