@@ -48,3 +48,11 @@ uv sync --directory apps/api
 npm ci
 ./scripts/verify.sh
 ```
+
+The API tests use SQLite by default. To run them against PostgreSQL, as the `api-postgres` CI job does, point `TEST_DATABASE_URL` at an empty, migrated database. Its tables are truncated before every test, so never point it at a database you care about:
+
+```bash
+export DATABASE_URL=postgresql+asyncpg://hookpilot:hookpilot@localhost:5432/hookpilot_test
+uv run --directory apps/api alembic upgrade head
+TEST_DATABASE_URL=$DATABASE_URL uv run --directory apps/api pytest
+```

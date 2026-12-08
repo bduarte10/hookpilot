@@ -38,3 +38,44 @@ jobs:
 
       - name: Run verification gates
         run: ./scripts/verify.sh
+
+  api-postgres:
+    name: API tests on PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hookpilot
+          POSTGRES_PASSWORD: hookpilot
+          POSTGRES_DB: hookpilot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hookpilot -d hookpilot_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://hookpilot:hookpilot@localhost:5432/hookpilot_test
+      TEST_DATABASE_URL: postgresql+asyncpg://hookpilot:hookpilot@localhost:5432/hookpilot_test
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - name: Install API dependencies
+        run: uv sync --locked
+
+      - name: Apply migrations
+        run: uv run alembic upgrade head
+
+      - name: Run pytest
+        run: uv run pytest
