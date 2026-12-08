@@ -28,7 +28,9 @@ echo "=== [4/8] OpenAPI & TypeScript Contract Check ==="
 echo "=== [5/8] Agent Hooks (Antigravity + Claude Code) & Workflow Syntax Self-Test ==="
 python3 - <<'PY' "${ROOT_DIR}"
 import ast
+import copy
 import json
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +39,64 @@ root = Path(sys.argv[1])
 hooks_dir = root / ".agents" / "plugins" / "hookpilot" / "hooks"
 safety = hooks_dir / "safety_guard.py"
 drift_stop = hooks_dir / "contract_drift_stop.py"
+
+# Antigravity tool name -> Claude Code tool name, for hook matchers.
+MATCHER_EQUIVALENTS = {"run_command": "Bash"}
+
+def iter_hook_commands(config: dict, flavor: str):
+    """Yield (event, matcher, script basename, timeout) for each command hook."""
+    if flavor == "antigravity":
+        pairs = [(event, items) for named in config.values() for event, items in named.items()]
+    else:
+        pairs = list(config["hooks"].items())
+    for event, items in pairs:
+        for item in items:
+            # Claude Code nests commands under "hooks"; the Antigravity Stop entry is the command itself.
+            commands = item["hooks"] if "hooks" in item else [item]
+            for hook in commands:
+                tokens = [t for t in shlex.split(hook["command"]) if t.endswith(".py")]
+                assert len(tokens) == 1, f"expected one .py script in {hook['command']!r}"
+                yield event, item.get("matcher"), Path(tokens[0]).name, hook["timeout"]
+
+def parity_errors(antigravity: dict, claude: dict) -> list[str]:
+    """Return drift between the Antigravity and Claude Code hook declarations."""
+    ag_hooks = list(iter_hook_commands(antigravity, "antigravity"))
+    cc_hooks = list(iter_hook_commands(claude, "claude"))
+    errors: list[str] = []
+    for event, matcher, script, timeout in ag_hooks:
+        match = [h for h in cc_hooks if h[0] == event and h[2] == script]
+        if len(match) != 1:
+            errors.append(f"{event} {script}: expected one Claude Code hook, found {len(match)}")
+            continue
+        _, cc_matcher, _, cc_timeout = match[0]
+        if cc_timeout != timeout:
+            errors.append(f"{event} {script}: timeout {cc_timeout} in Claude Code, {timeout} in hooks.json")
+        if matcher is None:
+            expected = None
+        elif matcher in MATCHER_EQUIVALENTS:
+            expected = MATCHER_EQUIVALENTS[matcher]
+        else:
+            errors.append(f"{event} {script}: matcher {matcher!r} has no declared Claude Code equivalent")
+            continue
+        if cc_matcher != expected:
+            errors.append(f"{event} {script}: Claude Code matcher {cc_matcher!r}, expected {expected!r}")
+    for event, _, script, _ in cc_hooks:
+        if not any(h[0] == event and h[2] == script for h in ag_hooks):
+            errors.append(f"{event} {script}: only declared in Claude Code settings")
+    return errors
+
+ag_config = json.loads((root / ".agents" / "plugins" / "hookpilot" / "hooks.json").read_text(encoding="utf-8"))
+cc_config = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+parity = parity_errors(ag_config, cc_config)
+assert not parity, "Hook parity drift: " + "; ".join(parity)
+
+drifted_timeout = copy.deepcopy(cc_config)
+drifted_timeout["hooks"]["Stop"][0]["hooks"][0]["timeout"] += 1
+assert parity_errors(ag_config, drifted_timeout), "Parity check must fail on a timeout mismatch"
+
+drifted_matcher = copy.deepcopy(cc_config)
+drifted_matcher["hooks"]["PreToolUse"][0]["matcher"] = "Shell"
+assert parity_errors(ag_config, drifted_matcher), "Parity check must fail on a matcher mismatch"
 
 def run_hook(script: Path, payload: dict, *args: str) -> dict:
     proc = subprocess.run(
