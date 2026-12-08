@@ -87,3 +87,15 @@ This log documents real agent/environment failure modes encountered while buildi
   - Task flow documented in `CONTRIBUTING.md`, with an *Agent task* issue form and a PR template (#11).
 - **Verification:** `verify.sh` gate 5 now self-tests both hook payload formats; a headless Claude Code session started in the repository root blocked `git push --force` through the hook and ran `git status` normally. Project hooks load from the directory where the session starts, so a session opened in a parent folder does not get them.
 
+---
+
+## Entry #006 — The Mandatory Gate Skipped the Row-Locking Test
+
+- **Date:** 2026-12-07
+- **Phase:** Post-Fase 3 (issue #14, found while working on #6)
+- **Trigger / Observation:** `verify.sh` ran pytest on SQLite only, so `test_concurrent_workers_never_deliver_an_event_twice` was skipped. Removing `with_for_update(skip_locked=True)` from `services/delivery.py` left the gate green; only the `api-postgres` CI job failed.
+- **Root Cause:** The PostgreSQL tests were added as a CI job without updating the gate that `AGENTS.md` tells agents to run.
+- **Harness Upgrade Applied:**
+  - `verify.sh` gate 3 runs pytest on SQLite, then on PostgreSQL when `TEST_DATABASE_URL` is set, and prints that the stage was skipped otherwise.
+  - `AGENTS.md` §4 and `CONTRIBUTING.md` make the `api-postgres` CI job part of the gate.
+- **Verification:** With a migrated `postgres:16`, `verify.sh` fails when `SKIP LOCKED` is removed and passes when it is restored.

@@ -323,7 +323,7 @@ Run **`./scripts/verify.sh`** (or `npm run verify`) to verify the entire monorep
 
 1. **API Lint:** `uv run ruff check src tests scripts`
 2. **API Typecheck:** `uv run mypy src` (`strict = true`, 38 source files)
-3. **API Test Suite:** `uv run pytest` (20 tests covering HMAC, rotation grace windows, 10-way concurrent idempotency races, outbound wire-byte signing, header redaction, backoff bounds, circuit breaker state transitions, DLQ replay, schema drift, SLA telemetry, and `EventBus` cleanup)
+3. **API Test Suite:** `uv run pytest` on SQLite, then again on PostgreSQL when `TEST_DATABASE_URL` is set (20 tests covering HMAC, rotation grace windows, 10-way concurrent idempotency races, outbound wire-byte signing, header redaction, backoff bounds, circuit breaker state transitions, DLQ replay, schema drift, SLA telemetry, and `EventBus` cleanup)
 4. **OpenAPI & TS Contract Zero-Drift Check:** `./scripts/check-contract.sh` (diffs live FastAPI OpenAPI against `openapi.json` and freshly generated `schema.d.ts`)
 5. **Hooks & Workflow Self-Test:** Validates JSON allow/deny/clean outputs on `safety_guard.py` and `contract_drift_stop.py`, plus `PyCF_ALLOW_TOP_LEVEL_AWAIT` compilation of `workflows/review_pr.py`
 6. **MCP Server & MCP App Verification:** `tsc --noEmit`, `esbuild` single-file HTML bundle, and live stdio JSON-RPC smoke test (`scripts/smoke-test.mjs`)

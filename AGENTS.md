@@ -39,6 +39,7 @@ Read the matching runbook before starting; they are plain Markdown and do not de
 ## 4. Mandatory Verification Gate
 
 - Do not claim any task is complete until `./scripts/verify.sh` passes end-to-end (Ruff, Mypy strict, Pytest, OpenAPI/TS contract drift check, Hook self-tests, `@hookpilot/api-client` typecheck, and `@hookpilot/web` typecheck + production build).
+- The `api-postgres` CI job is also part of the gate and must be green before a task is done. `verify.sh` runs the PostgreSQL tests only when `TEST_DATABASE_URL` is set (see `CONTRIBUTING.md`); without it, row-locking regressions are caught only by that job.
 
 ## 5. Harness Evolution Discipline
 

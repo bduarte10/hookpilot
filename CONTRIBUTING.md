@@ -8,7 +8,7 @@ Most changes here are written by coding agents and reviewed by a human. The flow
 2. **Decision.** If the issue has the `needs-decision` label, the human picks an option and writes it in the issue. The agent does not start before that.
 3. **Spec (only when required).** A PR that adds `docs/specs/NNNN-*.md` and nothing else, using the `fde-spec` runbook. It is merged before any code.
 4. **Implementation.** One branch and one PR per issue. The PR template links the issue and reports each "done when" check.
-5. **CI.** `./scripts/verify.sh` runs on every PR. Red CI is not reviewed.
+5. **CI.** Every PR runs `./scripts/verify.sh` and the `api-postgres` job (API tests on PostgreSQL 16). Both are part of the gate. Red CI is not reviewed.
 6. **Merge.** A human merges. Agents never merge.
 7. **Escapes.** When a bug or an agent mistake gets past the flow, add an entry to `docs/HARNESS_EVOLUTION.md` and a check (lint, test, hook) that would have caught it.
 
@@ -49,10 +49,10 @@ npm ci
 ./scripts/verify.sh
 ```
 
-The API tests use SQLite by default. To run them against PostgreSQL, as the `api-postgres` CI job does, point `TEST_DATABASE_URL` at an empty, migrated database. Its tables are truncated before every test, so never point it at a database you care about:
+The API tests use SQLite by default, and `verify.sh` reports the PostgreSQL stage as skipped. To run both, as CI does between its `verify` and `api-postgres` jobs, point `TEST_DATABASE_URL` at an empty, migrated PostgreSQL database. Its tables are truncated before every test, so never point it at a database you care about:
 
 ```bash
 export DATABASE_URL=postgresql+asyncpg://hookpilot:hookpilot@localhost:5432/hookpilot_test
 uv run --directory apps/api alembic upgrade head
-TEST_DATABASE_URL=$DATABASE_URL uv run --directory apps/api pytest
+TEST_DATABASE_URL=$DATABASE_URL ./scripts/verify.sh
 ```
