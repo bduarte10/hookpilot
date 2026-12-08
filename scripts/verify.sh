@@ -38,8 +38,10 @@ import ast
 import copy
 import json
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 root = Path(sys.argv[1])
@@ -105,16 +107,85 @@ drifted_matcher = copy.deepcopy(cc_config)
 drifted_matcher["hooks"]["PreToolUse"][0]["matcher"] = "Shell"
 assert parity_errors(ag_config, drifted_matcher), "Parity check must fail on a matcher mismatch"
 
-def run_hook(script: Path, payload: dict, *args: str) -> dict:
+def run_hook(script: Path, payload: dict, *args: str, env: dict | None = None) -> dict:
     proc = subprocess.run(
         [sys.executable, str(script), *args],
         input=json.dumps(payload),
         text=True,
         capture_output=True,
         check=True,
+        env=env,
     )
     out = proc.stdout.strip()
     return json.loads(out) if out else {}
+
+# Contract-drift fixtures: a minimal repo with the real check-contract.sh, a stub export
+# script that compares openapi.json with a pinned copy, and a real openapi-typescript run.
+def make_contract_fixture() -> Path:
+    fixture = Path(tempfile.mkdtemp(prefix="hookpilot-contract-fixture-"))
+    (fixture / "scripts").mkdir()
+    shutil.copy(root / "scripts" / "check-contract.sh", fixture / "scripts" / "check-contract.sh")
+    (fixture / "node_modules").symlink_to(root / "node_modules")
+    api_scripts = fixture / "apps" / "api" / "scripts"
+    api_scripts.mkdir(parents=True)
+    (api_scripts / "export_openapi.py").write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "here = Path(__file__).resolve()\n"
+        "out = here.parents[3] / 'packages' / 'api-client' / 'openapi.json'\n"
+        "pinned = here.with_name('pinned_openapi.json')\n"
+        "if '--check' not in sys.argv:\n"
+        "    sys.exit(2)\n"
+        "if out.read_text(encoding='utf-8') != pinned.read_text(encoding='utf-8'):\n"
+        "    print(f'OpenAPI contract drift detected in {out}.', file=sys.stderr)\n"
+        "    sys.exit(1)\n"
+        "print('OpenAPI schema is up to date.')\n",
+        encoding="utf-8",
+    )
+    spec = '{"openapi": "3.1.0", "info": {"title": "fixture", "version": "1"}, "paths": {}}\n'
+    (api_scripts / "pinned_openapi.json").write_text(spec, encoding="utf-8")
+    client = fixture / "packages" / "api-client"
+    (client / "src").mkdir(parents=True)
+    (client / "openapi.json").write_text(spec, encoding="utf-8")
+    subprocess.run(
+        [str(root / "node_modules" / ".bin" / "openapi-typescript"), str(client / "openapi.json"),
+         "-o", str(client / "src" / "schema.d.ts")],
+        check=True,
+        capture_output=True,
+    )
+    return fixture
+
+def run_contract_hook(fixture: Path, env: dict | None = None) -> dict:
+    return run_hook(drift_stop, {"stop_hook_active": False, "cwd": str(fixture)}, "--claude-code", env=env)
+
+fixture = make_contract_fixture()
+try:
+    assert run_contract_hook(fixture) == {}, "Contract fixture must pass before any drift is injected"
+
+    openapi_json = fixture / "packages" / "api-client" / "openapi.json"
+    schema_dts = fixture / "packages" / "api-client" / "src" / "schema.d.ts"
+    original_json = openapi_json.read_text(encoding="utf-8")
+    original_dts = schema_dts.read_text(encoding="utf-8")
+
+    openapi_json.write_text(original_json.replace('"fixture"', '"drifted"'), encoding="utf-8")
+    json_drift = run_contract_hook(fixture)
+    assert json_drift.get("decision") == "block" and "drift" in json_drift.get("reason", ""), \
+        f"Expected block on openapi.json drift, got {json_drift}"
+    openapi_json.write_text(original_json, encoding="utf-8")
+
+    schema_dts.write_text(original_dts + "\nexport type Stale = never;\n", encoding="utf-8")
+    dts_drift = run_contract_hook(fixture)
+    assert dts_drift.get("decision") == "block" and "schema.d.ts" in dts_drift.get("reason", ""), \
+        f"Expected block naming schema.d.ts on schema-only drift, got {dts_drift}"
+    schema_dts.write_text(original_dts, encoding="utf-8")
+
+    empty_bin = fixture / "empty-bin"
+    empty_bin.mkdir()
+    missing_uv = run_contract_hook(fixture, env={"PATH": str(empty_bin)})
+    assert missing_uv.get("decision") == "block" and "'uv' is not on PATH" in missing_uv.get("reason", ""), \
+        f"Expected block when uv is missing, got {missing_uv}"
+finally:
+    shutil.rmtree(fixture, ignore_errors=True)
 
 deny_res = run_hook(safety, {"toolCall": {"name": "run_command", "args": {"CommandLine": "git push --force origin main"}}})
 assert deny_res.get("decision") == "deny", f"Expected deny, got {deny_res}"
