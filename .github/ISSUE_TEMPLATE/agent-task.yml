@@ -20,7 +20,12 @@ body:
     id: decision
     attributes:
       label: Human decision
-      description: Choices the agent must not make alone (contract changes, security model, product scope). Leave empty if none; if filled, add the `needs-decision` label.
+      description: Choices the agent must not make alone (contract changes, security model, product scope). Leave empty if none; if filled, add the `needs-decision` label. Once decided, replace the options with "Decided:" and the choice.
+  - type: textarea
+    id: depends
+    attributes:
+      label: Depends on
+      description: Issues that must be merged first, and why (shared files, migration order). Leave empty if none.
   - type: textarea
     id: done
     attributes:

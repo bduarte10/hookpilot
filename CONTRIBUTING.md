@@ -4,8 +4,8 @@ Most changes here are written by coding agents and reviewed by a human. The flow
 
 ## Flow
 
-1. **Issue.** Open one with the *Agent task* form. It states the problem, the invariant, any decision reserved for a human, and runnable "done when" checks.
-2. **Decision.** If the issue has the `needs-decision` label, the human picks an option and writes it in the issue. The agent does not start before that.
+1. **Issue.** Open one with the *Agent task* form. It states the problem, the invariant, any decision reserved for a human, the issues it depends on, and runnable "done when" checks.
+2. **Decision.** If the issue has the `needs-decision` label, the human picks an option and replaces the options in the issue body with "Decided:" and the choice. The agent does not start before that, nor before every issue under *Depends on* is merged.
 3. **Spec (only when required).** A PR that adds `docs/specs/NNNN-*.md` and nothing else, using the `fde-spec` runbook. It is merged before any code.
 4. **Implementation.** One branch and one PR per issue. The PR template links the issue and reports each "done when" check.
 5. **CI.** Every PR runs `./scripts/verify.sh` and the `api-postgres` job (API tests on PostgreSQL 16). Both are part of the gate. Red CI is not reviewed.
