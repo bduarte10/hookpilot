@@ -1,7 +1,14 @@
-"""Shared pytest fixtures backed by isolated per-test SQLite async databases."""
+"""Shared pytest fixtures backed by an isolated async database per test.
+
+By default every test gets its own SQLite file with the schema built from
+metadata. When ``TEST_DATABASE_URL`` points at PostgreSQL, the schema must
+already exist (``alembic upgrade head``) and every table is truncated before
+each test.
+"""
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -9,7 +16,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -21,11 +28,23 @@ import hookpilot.models  # noqa: F401
 from hookpilot.db.session import Base, get_async_session
 from hookpilot.main import create_app
 
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
+
 
 @pytest.fixture
 async def db_engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
-    """Create a fresh file-backed SQLite async engine with WAL mode per test."""
-    db_file = tmp_path / "hookpilot_test.db"
+    """Yield an async engine on an empty database for this test."""
+    if TEST_DATABASE_URL:
+        engine = await _postgres_engine(TEST_DATABASE_URL)
+    else:
+        engine = await _sqlite_engine(tmp_path / "hookpilot_test.db")
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+async def _sqlite_engine(db_file: Path) -> AsyncEngine:
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{db_file}",
         connect_args={"timeout": 15},
@@ -40,16 +59,20 @@ async def db_engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    return engine
 
-    try:
-        yield engine
-    finally:
-        await engine.dispose()
+
+async def _postgres_engine(url: str) -> AsyncEngine:
+    engine = create_async_engine(url)
+    tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+    async with engine.begin() as conn:
+        await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    return engine
 
 
 @pytest.fixture
 def db_session_factory(db_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    """Return an async_sessionmaker bound to the per-test SQLite engine."""
+    """Return an async_sessionmaker bound to the per-test engine."""
     return async_sessionmaker(db_engine, expire_on_commit=False)
 
 

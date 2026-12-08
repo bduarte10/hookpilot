@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import random
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from hookpilot.models.webhook import Endpoint, WebhookEvent
 from hookpilot.services.backoff import compute_retry_delay_seconds
@@ -304,3 +308,73 @@ async def test_outbound_delivery_signs_exact_wire_bytes(
         active_secret=secret,
     )
     assert verification.valid is True
+
+
+class _SlowRecordingTransport:
+    """Succeeds after a short delay, so concurrent workers overlap while holding row locks."""
+
+    def __init__(self) -> None:
+        self.delivered_ids: list[str] = []
+
+    async def send(
+        self,
+        *,
+        url: str,
+        raw_body: bytes,
+        headers: dict[str, str],
+        timeout_seconds: float,
+    ) -> DeliveryResult:
+        await asyncio.sleep(0.02)
+        self.delivered_ids.append(headers["X-HookPilot-Delivery-Id"])
+        return DeliveryResult(succeeded=True, outcome="succeeded", http_status=200, latency_ms=20.0)
+
+
+async def test_concurrent_workers_never_deliver_an_event_twice(
+    async_client: httpx.AsyncClient,
+    db_engine: AsyncEngine,
+    db_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Two concurrent process_due_deliveries calls split the backlog via SKIP LOCKED."""
+    if db_engine.dialect.name != "postgresql":
+        pytest.skip("row locking needs PostgreSQL; set TEST_DATABASE_URL")
+
+    ep = (
+        await async_client.post(
+            "/api/v1/endpoints",
+            json={"name": "Concurrent", "slug": "concurrent-ep", "target_url": "sim://ok"},
+        )
+    ).json()
+    event_ids = {
+        await _ingest_one(
+            async_client, slug="concurrent-ep", secret=ep["signing_secret"], idem_key=f"cc-{i}"
+        )
+        for i in range(20)
+    }
+
+    transport = _SlowRecordingTransport()
+    now = datetime.now(UTC) + timedelta(seconds=1)
+
+    async def worker() -> int:
+        async with db_session_factory() as session:
+            summary = await process_due_deliveries(
+                session, transport=transport, limit=10, now=now
+            )
+        return summary.processed
+
+    processed = await asyncio.gather(worker(), worker())
+
+    duplicates = [eid for eid, n in Counter(transport.delivered_ids).items() if n > 1]
+    assert duplicates == []
+    assert set(transport.delivered_ids) == event_ids
+    assert processed == [10, 10]
+
+    async with db_session_factory() as session:
+        rows = (
+            await session.execute(
+                select(WebhookEvent.status, WebhookEvent.attempt_count).where(
+                    WebhookEvent.endpoint_id == uuid.UUID(ep["id"])
+                )
+            )
+        ).all()
+    assert len(rows) == 20
+    assert all(status == "delivered" and attempts == 1 for status, attempts in rows)
