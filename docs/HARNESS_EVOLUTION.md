@@ -99,3 +99,15 @@ This log documents real agent/environment failure modes encountered while buildi
   - `verify.sh` gate 3 runs pytest on SQLite, then on PostgreSQL when `TEST_DATABASE_URL` is set, and prints that the stage was skipped otherwise.
   - `AGENTS.md` §4 and `CONTRIBUTING.md` make the `api-postgres` CI job part of the gate.
 - **Verification:** With a migrated `postgres:16`, `verify.sh` fails when `SKIP LOCKED` is removed and passes when it is restored.
+
+---
+
+## Entry #007 — Parallel Agents Collided on a Temp File
+
+- **Date:** 2026-12-07
+- **Phase:** Post-Fase 3 (issue #19, found while working on #14 and #15 in parallel)
+- **Trigger / Observation:** Two `./scripts/verify.sh` runs in two worktrees failed at gate 4 with `mktemp: mkstemp failed on /tmp/hookpilot-schema.XXXXXX.d.ts: File exists`. A rerun passed. BSD `mktemp` (macOS) randomizes only trailing `X`s, so a template with `.d.ts` after them creates a fixed path.
+- **Root Cause:** `scripts/check-contract.sh` used a `mktemp` template with a suffix after the `X`s. The bug is invisible on Linux GNU `mktemp`, which accepts the same template.
+- **Harness Upgrade Applied:**
+  - `scripts/check-contract.sh` now uses a template that ends in `X`s and fails fast if any `scripts/*.sh` template has characters after its `X`s.
+- **Verification:** Two concurrent `./scripts/check-contract.sh` runs on macOS both pass with zero drift.
