@@ -18,7 +18,7 @@
       {
         "type": "command",
         "command": "./hooks/contract_drift_stop.py",
-        "timeout": 15
+        "timeout": 30
       }
     ]
   }
