@@ -124,3 +124,32 @@ This log documents real agent/environment failure modes encountered while buildi
   - The hook runs `scripts/check-contract.sh` (both artifacts). Any failure to run it, including a missing `uv`, returns a `continue` or `block` decision with the error.
   - `verify.sh` gate 5 builds a fixture repo and checks: drift in `openapi.json`, drift only in `schema.d.ts`, and a missing `uv`.
 - **Verification:** `./scripts/verify.sh` passes on the clean tree; the fixture cases assert the block decision and its reason.
+
+---
+
+## Entry #009 — Diff-Aware Review Workflow, Independent Verification & Historical Replays (#9)
+
+- **Date:** 2026-12-10
+- **Phase:** Harness hardening (issue #9)
+- **Trigger / Observation:**
+  The original `workflows/review_pr.py` gave specialist reviewers only up to 40 changed file names (no unified diff), hardcoded the `flash` model, and emitted unverified findings straight into the merge verdict.
+- **Harness Upgrade Applied:**
+  - Updated `workflows/review_pr.py` (Antigravity-only) to pass the **unified diff** (chunked per file without splitting files, omitting noisy lockfiles/generated outputs from inline chunks) plus the full changed file list.
+  - Switched reviewer/verifier defaults from hardcoded `flash` to `inherit` (configurable via `Args`).
+  - Added an **Independent Verification** phase that re-checks every `high` and `medium` finding against the target git ref, drops unconfirmed findings, recomputes verdicts strictly from confirmed findings, and reports `verification_summary` (`checked_high_medium`, `confirmed`, `dropped`).
+  - Fixed two workflow issues discovered during live replay: (1) merging chunk findings by canonical angle name from `ANGLES` rather than model-echoed strings, and (2) batching verification **per file** in bounded slices of 4 files (`pipeline` + `parallel`) to prevent HTTP 429 burst exhaustion on large multi-file PRs.
+  - Documented in `README.md` and `workflows/README.md` that `workflows/review_pr.py` runs only in Antigravity.
+- **Replay Results:**
+  1. **`d777ae5` (the commit immediately before `f9d1b73`, 20 files, 2 diff chunks):**
+     - **Result:** `checked=12, confirmed=12, dropped=0`, `overall_verdict=warn`.
+     - **Caught:** MCP Server hand-written backend DTOs & raw `fetch` violating ADR 0001, fail-open contract health reporting (`inspectContract`), error collapsing in `fetchJsonWithTimeout`, missing runtime validation / unsafe casts in `client.ts`, `smoke-test.mjs` offline-only coverage, and `review_pr.py`'s own silent 40-file truncation and ignored `git` exit codes.
+     - **Missed:** The outbound HMAC canonicalization bug in `apps/api/src/hookpilot/services/delivery.py` was **not** caught on `d777ae5~1..d777ae5` because `d777ae5` did not modify `delivery.py` (the bug was introduced earlier in `e0bb7b0`). A diff-scoped reviewer only inspects files changed in the reviewed range.
+  2. **`e0bb7b0` (the Phase 1 commit that introduced `delivery.py` and the outbound HMAC bug, 37 files, 3 diff chunks):**
+     - **Result:** Phase 2 completed all 12 specialist reviewer runs (3 chunks × 4 angles) and surfaced 48 `high`/`medium` candidate findings across `delivery.py`, `ingest.py`, `endpoints.py`, `worker.py`, `hmac_auth.py`, `simulator.py`, and `openapi.json`; Phase 3 hit HTTP `429 ResourceExhausted` when fanning out 48 individual verifier agents in one burst.
+     - **Action taken:** Replaced 1-agent-per-finding verification with per-file batched verification (`VERIFY_BATCH_SCHEMA`) in bounded concurrency slices (`verify_concurrency=4`) so large commits verify in ~8–12 calls instead of 48.
+  3. **`72091cd` (README expansion commit, 2 files, 1 diff chunk):**
+     - **Result:** `checked=1, confirmed=1, dropped=0` (+ 1 low), `overall_verdict=warn`.
+     - **Caught:** Cross-checking README claims against ref `72091cd` caught **issue #3** (unauthenticated management APIs + missing SSRF validation on `target_url`), **issue #2** (shared inbound/outbound `signing_secret`), and CLI secret exposure via `sys.argv[1]` in the README signing example.
+     - **Missed:** Runtime bugs in untouched files not referenced in `72091cd`'s diff (`#1` anti-replay bypass with a new `X-Idempotency-Key`, `#4` delivery batch row locks across HTTP I/O, `#5` worker exception swallowing, `#7` `safety_guard` denylist gaps).
+- **Verification:** `./scripts/verify.sh` passes (including `PyCF_ALLOW_TOP_LEVEL_AWAIT` compilation of `workflows/review_pr.py`), and historical replays on `d777ae5` and `72091cd` completed end-to-end with verified evidence attached to every confirmed finding.
+
