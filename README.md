@@ -141,7 +141,7 @@ HookPilot was developed without manual code editing by treating the repository i
 | **PreToolUse Hook** | [`.agents/plugins/hookpilot/hooks/safety_guard.py`](.agents/plugins/hookpilot/hooks/safety_guard.py) (Antigravity + Claude Code via [`.claude/settings.json`](.claude/settings.json)) | Hard-denies destructive commands (`rm -rf /`, `git push --force`, `git reset --hard`, `DROP DATABASE/TABLE`). |
 | **Stop Hook** | [`.agents/plugins/hookpilot/hooks/contract_drift_stop.py`](.agents/plugins/hookpilot/hooks/contract_drift_stop.py) (Antigravity + Claude Code) | Blocks an agent turn from finishing if FastAPI OpenAPI drifted from `packages/api-client/openapi.json`. |
 | **Antigravity MCP App** | [`packages/mcp-server/`](packages/mcp-server) | Single-file HTML (`ui://hookpilot/control-plane.html`) opening in Antigravity's side pane or sidebar to inspect contracts, harness inventory, and live telemetry. |
-| **Multi-Agent Workflow** | [`workflows/review_pr.py`](workflows/review_pr.py) | Runs 4 specialist review agents in parallel via `run_workflow` and synthesizes a merge verdict. |
+| **Multi-Agent Workflow** | [`workflows/review_pr.py`](workflows/review_pr.py) *(Antigravity-only)* | Runs 4 specialist review agents in parallel with chunked unified diffs via Antigravity's `run_workflow`, independently verifies every `high`/`medium` finding, and synthesizes a merge verdict. |
 | **Evolution Post-Mortems** | [`docs/HARNESS_EVOLUTION.md`](docs/HARNESS_EVOLUTION.md) | Documents real bugs caught during execution — including an outbound HMAC byte-canonicalization bug caught live by `workflows/review_pr.py` (Entry `#004`). |
 
 ---
@@ -281,9 +281,9 @@ When you open this repository as a workspace in **Google Antigravity**, `.agents
 1. **Open the HookPilot MCP App:**
    - Click the `+` menu in Antigravity's side pane (or left sidebar) and select **HookPilot**, or ask the agent: *"Open the HookPilot MCP App dashboard"*.
    - View OpenAPI contract status, harness inventory, live runtime SLA metrics, trigger chaos simulations, and acknowledge drift alerts directly inside Antigravity.
-2. **Run the 4-Agent Parallel PR Review Workflow:**
-   - Ask Antigravity: *"Run `workflows/review_pr.py` with `base_ref="main"`"*.
-   - The script fans out 4 read-only specialist reviewers concurrently (Architecture, Security/HMAC, OpenAPI Contract, Product UX/QA) and prints a unified JSON merge verdict.
+2. **Run the 4-Agent Parallel PR Review Workflow *(Antigravity-only)*:**
+   - Ask Antigravity: *"Run `workflows/review_pr.py` with `base_ref="main"`"* (this workflow uses Antigravity's `run_workflow` runtime primitives and runs only in Antigravity).
+   - The script passes the chunked unified diff plus file list to 4 specialist reviewers in parallel, independently verifies every `high`/`medium` finding (dropping unconfirmed ones), and prints a unified JSON merge verdict with confirmed vs. dropped counts.
 3. **Evolving the API with Zero Drift:**
    - Edit any FastAPI route/schema in `apps/api/src/hookpilot/`.
    - Run `npm run contract:sync` to update `packages/api-client/openapi.json` and `packages/api-client/src/schema.d.ts`.
