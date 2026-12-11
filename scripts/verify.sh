@@ -187,24 +187,90 @@ try:
 finally:
     shutil.rmtree(fixture, ignore_errors=True)
 
-deny_res = run_hook(safety, {"toolCall": {"name": "run_command", "args": {"CommandLine": "git push --force origin main"}}})
-assert deny_res.get("decision") == "deny", f"Expected deny, got {deny_res}"
+def run_hook_raw(script: Path, raw_input: str, *args: str, env: dict | None = None) -> dict:
+    proc = subprocess.run(
+        [sys.executable, str(script), *args],
+        input=raw_input,
+        text=True,
+        capture_output=True,
+        check=True,
+        env=env,
+    )
+    out = proc.stdout.strip()
+    return json.loads(out) if out else {}
 
-allow_res = run_hook(safety, {"toolCall": {"name": "run_command", "args": {"CommandLine": "npm test"}}})
-assert allow_res.get("decision") == "allow", f"Expected allow, got {allow_res}"
+SAFETY_DENY_CASES = [
+    "rm -rf /",
+    "rm -rf ~",
+    "rm -rf apps",
+    "rm -r -f apps/api",
+    "git push --force origin main",
+    "git push origin +main",
+    "git reset --hard HEAD~1",
+    "git clean -fdx",
+    "git checkout -- .",
+    "git checkout .",
+    "git restore .",
+    "git branch -D main",
+    "psql -c 'DROP TABLE endpoints;'",
+]
+
+SAFETY_ALLOW_CASES = [
+    "npm test",
+    "git status",
+    "git checkout -b agent/issue-7",
+    "git push origin agent/issue-7",
+    "rm -rf /tmp/hookpilot-fixture-123",
+    "rm -f /tmp/hookpilot_qa.db",
+]
+
+MALFORMED_INPUTS = [
+    "",
+    "not valid json {{{",
+    "[]",
+    json.dumps({"unexpected": "shape"}),
+    json.dumps({"toolCall": {"args": {}}}),
+]
+
+cc = "--claude-code"
+
+for cmd in SAFETY_DENY_CASES:
+    ag_res = run_hook(safety, {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}})
+    assert ag_res.get("decision") == "deny" and ag_res.get("reason"), (
+        f"Antigravity safety_guard must deny {cmd!r}, got {ag_res}"
+    )
+    cc_res = run_hook(safety, {"tool_name": "Bash", "tool_input": {"command": cmd}}, cc)
+    cc_out = cc_res.get("hookSpecificOutput", {})
+    assert cc_out.get("permissionDecision") == "deny" and cc_out.get("permissionDecisionReason"), (
+        f"Claude Code safety_guard must deny {cmd!r}, got {cc_res}"
+    )
+
+for cmd in SAFETY_ALLOW_CASES:
+    ag_res = run_hook(safety, {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}})
+    assert ag_res.get("decision") == "allow", (
+        f"Antigravity safety_guard must allow {cmd!r}, got {ag_res}"
+    )
+    cc_res = run_hook(safety, {"tool_name": "Bash", "tool_input": {"command": cmd}}, cc)
+    assert cc_res == {}, (
+        f"Claude Code safety_guard must stay silent on allow for {cmd!r}, got {cc_res}"
+    )
+
+for raw_payload in MALFORMED_INPUTS:
+    ag_bad = run_hook_raw(safety, raw_payload)
+    assert ag_bad.get("decision") == "deny" and ag_bad.get("reason"), (
+        f"Antigravity safety_guard must fail closed on {raw_payload!r}, got {ag_bad}"
+    )
+    cc_bad = run_hook_raw(safety, raw_payload, cc)
+    cc_out = cc_bad.get("hookSpecificOutput", {})
+    assert cc_out.get("permissionDecision") == "deny" and cc_out.get("permissionDecisionReason"), (
+        f"Claude Code safety_guard must fail closed on {raw_payload!r}, got {cc_bad}"
+    )
 
 cont_res = run_hook(drift_stop, {"continuationActive": True, "terminationReason": "NO_TOOL_CALL", "cwd": str(root)})
 assert cont_res == {}, f"Expected empty dict when continuationActive=True, got {cont_res}"
 
 clean_res = run_hook(drift_stop, {"continuationActive": False, "terminationReason": "NO_TOOL_CALL", "cwd": str(root)})
 assert clean_res == {}, f"Expected empty dict when contract is clean, got {clean_res}"
-
-cc = "--claude-code"
-cc_deny = run_hook(safety, {"tool_name": "Bash", "tool_input": {"command": "git reset --hard HEAD~1"}}, cc)
-assert cc_deny.get("hookSpecificOutput", {}).get("permissionDecision") == "deny", f"Expected Claude Code deny, got {cc_deny}"
-
-cc_allow = run_hook(safety, {"tool_name": "Bash", "tool_input": {"command": "npm test"}}, cc)
-assert cc_allow == {}, f"Claude Code allow must stay silent to keep permission prompts, got {cc_allow}"
 
 cc_stop_active = run_hook(drift_stop, {"stop_hook_active": True, "cwd": str(root)}, cc)
 assert cc_stop_active == {}, f"Expected no output when stop_hook_active=True, got {cc_stop_active}"
