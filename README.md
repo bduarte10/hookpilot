@@ -8,7 +8,7 @@ HookPilot solves a classic **Product Engineering & Forward Deployed Engineering 
 
 At the same time, this repository is a **reference architecture for Agentic Software Engineering** — demonstrating how to move past ad-hoc *"vibe coding"* by designing deterministic **Specs, ADRs, Zero-Drift OpenAPI → TypeScript Codegen, Lifecycle Hooks, an interactive Antigravity MCP App, Multi-Agent Parallel Review Workflows, Closed-Loop Browser QA, and an 8-Gate Verification Pipeline**.
 
-> **Reviewing this repo for an interview?** Jump to the 5-minute walkthrough in [`docs/INTERVIEW_DEMO.md`](docs/INTERVIEW_DEMO.md) and the real agent failure post-mortems in [`docs/HARNESS_EVOLUTION.md`](docs/HARNESS_EVOLUTION.md).
+> Real agent failure post-mortems, and the guard added after each one, are in [`docs/HARNESS_EVOLUTION.md`](docs/HARNESS_EVOLUTION.md).
 
 ---
 
@@ -353,8 +353,7 @@ hookpilot/
 ├── docs/
 │   ├── adrs/                # 0001-stack-and-openapi-contract.md, 0002-agentic-harness-architecture.md
 │   ├── specs/               # Phase specs (0001–0003)
-│   ├── HARNESS_EVOLUTION.md # Real agent/env failure post-mortems & permanent guards
-│   └── INTERVIEW_DEMO.md    # 5-minute live interview demo script
+│   └── HARNESS_EVOLUTION.md # Real agent/env failure post-mortems & permanent guards
 ├── scripts/
 │   ├── check-contract.sh    # Zero-drift OpenAPI + TS schema verifier
 │   └── verify.sh            # Unified 8-gate verification pipeline
